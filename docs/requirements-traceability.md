@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Phase 2 local verification.** F01 and F02 passed locally. F03 and F04 cover the requested Phase 2 subset and have additional product requirements pending. F05–F27 remain unbuilt. [Phase 2 evidence](test-results.md#phase-2-results) covers the new implementation and Phase 1 regressions. Compose and remote GitHub Actions remain untested.
+**Phase 3 local verification.** F01, F02, F05 and F06 passed locally. F03 and F04 have later product requirements. F07 supports replacement and reversible deletion under D18. Permanent retention is open. F08–F27 remain unbuilt. [Phase 3 evidence](test-results.md#phase-3-results) includes the earlier regression suites. Docker Compose and remote GitHub Actions remain untested.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -13,10 +13,10 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Verified locally · Compose and CI unrun |
 | F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Verified locally · FastAPI Users |
 | F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Phase 2 fields verified · projects, experience, career goals and future report snapshots pending |
-| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard verified · eight upcoming modules, activity and settings pending |
-| F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Unbuilt |
-| F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Unbuilt |
-| F07 | §§9.2, 13 · P3 | Pack + Open | Replace or delete a source. Define retention first. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Unbuilt |
+| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · seven upcoming modules, activity and settings pending |
+| F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Verified locally · owner-only uploads, listing, preview and version history |
+| F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Verified locally · deterministic baseline and explicit review, no OCR or live AI |
+| F07 | §§9.2, 13 · P3 | Pack + D18 | Replace or delete a source. Retain sources until a permanent policy is approved. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Source versions and private trash verified · permanent purge and future dependencies pending |
 | F08 | §§7–8 · P3–P4 | Core | Share one ingestion pipeline for resumes, JDs, interview material, learning and approved career documents. Normalize safely, overlap chunks, preserve metadata, embed and persist vectors with readiness and owner. Verify re-embedding after a model change. | Unbuilt |
 | F09 | §§8, 13 · P4 | Core | Apply document access and metadata filters before semantic ranking. Build grounded context with valid source IDs, page and section. Test relevance, irrelevant results, missing evidence, incorrect citations, embedded instructions and cross-user isolation. | Unbuilt |
 | F10 | §§4, 6.3 · P5 | Core | Paste and save a JD with optional company, role, location and URL. Extract title, summary, responsibilities, required and preferred skills, technical criteria, experience, education and keywords. Show incomplete fields for correction. JD file upload is optional. | Unbuilt |
@@ -42,13 +42,71 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 
 | ID | Source | Verification target | Status |
 | --- | --- | --- | --- |
-| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · health and responsive account pages |
-| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · API, account ownership and migrations verified |
-| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Unbuilt |
-| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · profile isolation tested, RLS and future resources pending |
-| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · configuration, private cookies, CSRF controls and safe errors |
-| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · foundation and account suites passed locally |
+| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · responsive health, accounts and resume workflows |
+| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped resume API, pagination, retries, schema and migrations tested |
+| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded PDF processing and failed field retry only, agent workflows unbuilt |
+| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · profile, source, version and preview isolation verified, RLS and future resources pending |
+| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · local private storage, trash, safe errors, CSRF controls and cookies tested |
+| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · foundation, account and resume suites passed locally |
 | S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 3 verification
+
+AC-02 combines successful owner upload, original preview, parsed details and persisted edits with anonymous denial and cross-user tests. See the [test record](test-results.md#phase-3-results) and [API contract](architecture.md#private-resume-library). The user's Phase 3 clarification requires restorable private trash without automatic purge until retention is approved. Record D18 in the next specification revision. F08 has source text and metadata only. No ingestion, embeddings or retrieval have started.
+
+## Phase 3 files
+
+Created 24 files.
+
+```text
+backend/app/api/routes/resumes.py
+backend/app/schemas/resume.py
+backend/app/services/pdf_worker.py
+backend/app/services/resume_files.py
+backend/app/services/resume_parser.py
+backend/app/services/resumes.py
+backend/app/storage/__init__.py
+backend/app/storage/resumes.py
+backend/migrations/versions/0003_resume_library.py
+backend/tests/sample_pdf.py
+backend/tests/test_resumes.py
+frontend/app/(student)/resumes/[resumeId]/page.tsx
+frontend/app/(student)/resumes/[resumeId]/versions/[versionId]/page.tsx
+frontend/app/(student)/resumes/error.tsx
+frontend/app/(student)/resumes/loading.tsx
+frontend/app/(student)/resumes/not-found.tsx
+frontend/app/(student)/resumes/page.tsx
+frontend/app/(student)/resumes/upload/page.tsx
+frontend/components/resumes/editor.tsx
+frontend/components/resumes/trash.tsx
+frontend/components/resumes/upload.tsx
+frontend/components/resumes/version.tsx
+frontend/lib/resume-server.ts
+frontend/lib/resumes.ts
+```
+
+Modified 18 files.
+
+```text
+README.md
+backend/.env.example
+backend/app/core/config.py
+backend/app/main.py
+backend/app/models/__init__.py
+backend/requirements.txt
+backend/tests/browser.py
+docs/architecture.md
+docs/decisions.md
+docs/implementation-roadmap.md
+docs/requirements-traceability.md
+docs/test-results.md
+docs/testing-strategy.md
+frontend/account-tests/accounts.spec.ts
+frontend/app/(student)/dashboard/page.tsx
+frontend/app/api/v1/[...path]/route.ts
+frontend/components/student-nav.tsx
+frontend/lib/server-api.ts
+```
 
 ## Phase 2 verification
 
@@ -102,7 +160,7 @@ frontend/playwright.accounts.config.ts
 
 ## Phase 1 verification
 
-On 24 December 2026, **12/12 backend tests and 3/3 browser tests passed** locally. F01 also passed the PostgreSQL outage and recovery check, Alembic verification, frontend production build, ESLint and Ruff checks. Docker Compose and remote GitHub Actions remain untested. These results cover the local foundation only. No product acceptance criterion has been executed.
+On 24 December 2026, **12/12 backend tests and 3/3 browser tests passed** locally. F01 also passed the PostgreSQL outage and recovery check, Alembic verification, frontend production build, ESLint and Ruff checks. Docker Compose and remote GitHub Actions remain untested. These results cover the local foundation only. No product acceptance criterion had been executed at that stage.
 
 See the [Phase 1 test record](test-results.md#phase-1-results), [performance review](test-results.md#performance-and-optimization-review), [testing strategy](testing-strategy.md) and [setup commands](../README.md).
 
@@ -161,8 +219,8 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 
 | ID | Requirement | Evidence needed | Test status |
 | --- | --- | --- | --- |
-| AC-01 | F02, S04 | Anonymous access denied for profile, resumes, JDs and applications. | Partial · profile denial passed, other routes unbuilt |
-| AC-02 | F05–F06 | Valid PDF parsed and visible only to owner. | Not run |
+| AC-01 | F02, S04 | Anonymous access denied for profile, resumes, JDs and applications. | Partial · profile and resume denial passed, remaining routes unbuilt |
+| AC-02 | F05–F06 | Valid PDF parsed and visible only to owner. | Passed locally · synthetic text PDF, owner and foreign-user checks |
 | AC-03 | F10 | Pasted JD yields responsibilities and required/preferred skills. | Not run |
 | AC-04 | F11 | Every requirement labeled with evidence or an explanation. | Not run |
 | AC-05 | F13–F14 | Review a plan and persist task completion. | Not run |

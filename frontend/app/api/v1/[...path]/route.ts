@@ -1,26 +1,65 @@
 import { callApi } from "@/lib/server-api";
 
-// Only forward the four browser mutations. Never forward arbitrary headers or URLs.
+const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
+const parent = "resumes/" + id;
+const version = parent + "/versions/" + id;
+const item = "(?:" + parent + "|" + version + ")";
+const allowed: Record<string, RegExp> = {
+  GET: new RegExp("^" + version + "/preview$"),
+  PUT: new RegExp("^(?:profile/me|" + version + "/extracted-data)$"),
+  DELETE: new RegExp("^" + item + "$"),
+  POST: new RegExp(
+    "^(?:auth/(?:register|login|logout)|resumes|" +
+      parent +
+      "/versions|" +
+      item +
+      "/restore|" +
+      version +
+      "/retry)$",
+  ),
+};
+
+// Forward only known actions and authorized PDF requests. Keep multipart boundaries intact.
 async function forward(request: Request, context: RouteContext<"/api/v1/[...path]">) {
   const path = (await context.params).path.join("/");
-  const paths =
-    request.method === "PUT" ? ["profile/me"] : ["auth/register", "auth/login", "auth/logout"];
-  if (!paths.includes(path)) return new Response(null, { status: 404 });
-  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+  if (!allowed[request.method]?.test(path)) return new Response(null, { status: 404 });
+  const upload = path === "resumes" || path.endsWith("/versions");
+  const json = request.method === "PUT" || path.startsWith("auth/");
+  const type = request.headers.get("content-type") || "";
+  if (
+    (json && !type.startsWith("application/json")) ||
+    (upload && !type.startsWith("multipart/form-data;"))
+  ) {
     return new Response(null, { status: 415 });
   }
   try {
+    const incoming = new Headers({
+      origin: request.headers.get("origin") || "",
+      "x-careerpilot": request.headers.get("x-careerpilot") || "",
+    });
+    if (json || upload) incoming.set("content-type", type);
+    if (upload) {
+      const length = request.headers.get("content-length");
+      if (!length)
+        return Response.json({ message: "Upload a file with a known size." }, { status: 411 });
+      incoming.set("content-length", length);
+    }
     const response = await callApi(path, {
       method: request.method,
-      body: await request.text(),
-      headers: {
-        "content-type": "application/json",
-        origin: request.headers.get("origin") || "",
-        "x-careerpilot": request.headers.get("x-careerpilot") || "",
-      },
-    });
+      body: upload ? request.body : json ? await request.text() : undefined,
+      duplex: "half",
+      headers: incoming,
+    } as RequestInit);
     const headers = new Headers({ "cache-control": "private, no-store" });
-    for (const key of ["content-type", "set-cookie", "x-first-login"]) {
+    for (const key of [
+      "content-type",
+      "set-cookie",
+      "x-first-login",
+      "content-disposition",
+      "x-content-type-options",
+      "cross-origin-resource-policy",
+      "x-frame-options",
+    ]) {
       const value = response.headers.get(key);
       if (value) headers.set(key, value);
     }
@@ -33,4 +72,4 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
   }
 }
 
-export { forward as PUT, forward as POST };
+export { forward as PUT, forward as POST, forward as GET, forward as DELETE };

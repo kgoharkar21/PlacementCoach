@@ -4,6 +4,15 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
+## Phase 3 decisions · 24 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D18 | The user approved keeping deleted items in private, restorable trash without automatic purge until retention is approved. Replacement always preserves prior versions. This clarifies D07. | Hide content and previews immediately on subsequent reads. Restore parents from trash and individual versions from history. The final active version moves with its parent. Keep original bytes, evidence, corrections and confirmation. Permanent erasure, backup retention and handling future derived data remain open. Add the interim policy to the next specification revision. |
+| D19 | P3 requires a reversible development storage adapter. No cloud provider is approved. Use private local disk, UUID keys, protected streaming and no public links. See [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html). | Monitor retained space. Configure non-synced storage, restrictive host permissions and coordinated backups before handling personal data. Production storage, scanning, quotas and crash reconciliation need operational decisions. |
+| D20 | Use synchronous, concurrency-limited pypdf processing and a provider-independent rules parser because no extraction provider is approved. See [pypdf extraction considerations](https://pypdf.readthedocs.io/en/stable/user/extract-text.html). | Development defaults are 5 MiB, 20 pages, 120000 characters and a 10-second PDF worker deadline. Review every suggestion. Low text stays flagged even with manual edits. OCR, model calls and retrieval remain out of scope. |
+| D21 | P3 version-specific review supersedes the illustrative parent PATCH in PDF §10. The source PDF, its pages and successful automatic extraction stay unchanged. | Keep the latest corrected snapshot per uploaded version with distinct confirmation time. No correction audit history. Number replacements under a parent lock. A retry only reprocesses failed field extraction. |
+
 ## Phase 2 decisions · 24 December 2026
 
 | ID | Decision and source | Consequences |
@@ -42,7 +51,7 @@ The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The de
 | D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. D14 records Phase 2 identity approval. Vector provider selection remains open. |
 | D05 | PDF §6.3 and §14.1 say a retrieval miss is unverified. §19 also describes missing as no supporting evidence. P5 gives three evidence levels while AC-04 requires four labels. | Preserve all four labels. Confirm the boundary before implementing classification. Proposed mapping below. |
 | D06 | PDF §9 models each tailored row as a version but also mentions uniqueness of (tailored_resume_id, version). §§6.6 and 11.3 refer to current version and retained old unlocks. §12.6 shows only an unlock lookup. | Pin every relationship to one immutable row. Confirm version grouping and whether historical downloads remain available. Preserve old associations. Always check a matching pass and unlock, even though the sample omits the explicit pass lookup. |
-| D07 | PDF §10 suggests a subset of operations, including a PDF example. §§3 and 11 show PDF and DOCX downloads. P3 and P9 also require replacement or deletion. | Plan both export formats behind the same gate. PDF-first refers to source uploads. Add missing operation contracts during the relevant task. Set retention policy before deleting originals. |
+| D07 | PDF §10 suggests a subset of operations, including a PDF example. §§3 and 11 show PDF and DOCX downloads. P3 and P9 also require replacement or deletion. | Plan both export formats behind the same gate. PDF-first refers to source uploads. Add missing operation contracts during the relevant task. See D18 for reversible deletion. |
 | D08 | PDF §12.5 returns the result of the current attempt as download state. §§9 and 11 describe persistent version unlocks. | Confirm whether retakes are offered after passing and how a later failure affects an existing entitlement. Never let a failed attempt create a grant. Keep attempt results separate from authorization. |
 
 ### Proposed evidence mapping for D05
@@ -61,10 +70,10 @@ Neither missing nor unverified establishes inability. The required extent of rev
 | Area | Starting point and rationale | Still open |
 | --- | --- | --- |
 | Web and API | Next.js, React, TypeScript, Tailwind CSS and form validation. Python, FastAPI and Pydantic for typed contracts. One modular backend and worker. | Package versions, data-fetch pattern, ORM, migration runner, job runner and checkpoint strategy. |
-| Storage | Private Supabase Storage remains a candidate. Identity is resolved separately in D14. | Final storage provider, retention and deletion rules. |
+| Storage | Private Supabase Storage remains a candidate. Identity is resolved separately in D14. | Final storage provider, permanent retention and erasure. See D18–D19 for local behavior. |
 | Retrieval and models | PostgreSQL with pgvector keeps relational facts and vectors together. One adapter per model role. Use LangChain components only where useful. | LLM and embedding provider, budget, dimensions, chunk size, overlap, retrieval thresholds, evaluation data, approved reference library and provider data handling. |
 | Resume and quiz | One ATS-friendly template and five single-answer multiple-choice questions with deterministic grading. | Layout, question format sign-off, insufficient material for five sound questions, retry details in D03 and D08. Free text needs a rubric, evaluation and appeal safeguards first. |
-| Inputs and privacy | Start with PDF source resumes and manually pasted JDs. OCR only for scans. Retain raw text privately alongside structured corrections. | Upload size, parsing limits, malware checks, optional JD file, source DOCX, profile history, retention and deletion across files, vectors, derived versions, evidence, conversations and backups. |
+| Inputs and privacy | Start with PDF source resumes and manually pasted JDs. Flag scans for replacement. Retain raw text privately alongside structured corrections. | Production limits, malware checks, OCR approval, optional JD file, source DOCX, profile history, retention and deletion across files, vectors, derived versions, evidence, conversations and backups. |
 | Planning and practice | Use stated availability. Text mock interviews first. Dashboard deadlines and manual application updates. | Time-budget collection, rubric calibration, exact status transitions, notification permissions and connected model settings. |
 | Operations | Docker Compose locally. Candidate hosts are Vercel for web, Render or similar for API and worker, managed PostgreSQL with pgvector including Supabase. | Hosting, cost, region, limits, backups, monitoring, rate limits and recovery targets. Verify before deployment. No paid service selected. |
 
@@ -78,4 +87,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | --- | --- |
 | 2026-12-24 | Prompt 0 captured PDF v1.0 and the prompt-specific differences above. No change to the source document or implementation. |
 | 2026-12-24 | Phase 1 implemented the local foundation under D09–D13. The original PDF remains unchanged. Phase 2 awaits explicit approval. |
-| 2026-12-24 | Phase 2 implemented the approved local identity provider, requested profile fields and initial authenticated dashboard. Phase 3 awaits explicit approval. |
+| 2026-12-24 | Phase 2 implemented the approved local identity provider, requested profile fields and initial authenticated dashboard. |
+| 2026-12-24 | Phase 3 adds private source management, deterministic extraction and reversible trash under D18–D21. Phase 4 requires explicit approval. |

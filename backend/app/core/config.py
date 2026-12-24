@@ -19,6 +19,24 @@ class Settings(BaseSettings):
     cors_origins: list[AnyHttpUrl]
     secret_key: SecretStr | None = None
     session_lifetime_seconds: int = Field(default=86400, ge=1, le=2592000)
+    resume_storage_dir: Path = (
+        Path(__file__).resolve().parents[3] / ".local" / "resumes"
+    )
+    resume_max_bytes: int = Field(default=5242880, ge=1024, le=25 * 1024 * 1024)
+    resume_max_pages: int = Field(default=20, ge=1, le=100)
+    resume_max_chars: int = Field(default=120000, ge=100, le=500000)
+    resume_timeout_seconds: int = Field(default=10, ge=1, le=60)
+
+    @field_validator("resume_storage_dir", mode="before")
+    @classmethod
+    def private_directory(cls, value: str | Path) -> Path:
+        root = Path(__file__).resolve().parents[3]
+        directory = Path(value) if value else root / ".local" / "resumes"
+        if not directory.is_absolute() or directory.resolve().is_relative_to(
+            (root / "frontend").resolve()
+        ):
+            raise ValueError("Use an absolute directory outside the frontend")
+        return directory.resolve()
 
     @field_validator("database_url")
     @classmethod
@@ -60,5 +78,5 @@ def load_settings() -> Settings:
         return Settings()
     except (ValidationError, SettingsError):
         raise RuntimeError(
-            "Invalid backend configuration. Check APP_ENV, DATABASE_URL, CORS_ORIGINS and SESSION_LIFETIME_SECONDS."
+            "Invalid backend configuration. Check database, origins, session and resume settings."
         ) from None

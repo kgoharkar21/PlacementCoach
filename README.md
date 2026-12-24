@@ -1,10 +1,10 @@
 # CareerPilot AI
 
-CareerPilot AI now supports student accounts, private profiles and an initial dashboard. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
+CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
 
-## Upgrading from Phase 1
+## Upgrading from Phase 1 or 2
 
-Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL and follow [the startup steps](#start-the-application) to apply the account migration and restart both servers. No external identity account, API key or email service is required.
+Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL and follow [the startup steps](#start-the-application) to apply pending account and resume migrations and restart both servers. No external identity account, API key or email service is required.
 
 ## First-time setup
 
@@ -73,23 +73,36 @@ Open [system status](http://127.0.0.1:3000), [Swagger UI](http://127.0.0.1:8000/
 
 ## Using a student account
 
-Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. The eight future tools are labeled **Coming soon**.
+Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. The seven future tools are labeled **Coming soon**.
 
 FastAPI Users manages passwords. A persistent, HttpOnly, Secure, SameSite=Lax cookie identifies a PostgreSQL session. Use the same frontend origin throughout the session. Local Chrome tests used `http://127.0.0.1:3000`. Use HTTPS away from the local loopback context. Sign out revokes the current session. Other tabs in the same browser receive an account-change notification.
 
 The API provides `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET` and `PUT /api/v1/profile/me` and `GET /api/v1/profile/completion`. The browser uses the same-origin Next.js handler for writes. Use the forms for cookie-based testing. See [the API contract](docs/architecture.md#student-accounts-and-profiles) for ownership, CSRF and update rules.
+
+## Managing resumes
+
+Open the [library](http://127.0.0.1:3000/resumes) after signing in. Upload a PDF with selectable text. Each library upload creates a new resume, including identical filenames. **New version** keeps the old upload. Open a filename to compare the original PDF and page text with automatic suggestions. Enter list items on separate lines. Review the evidence and save a draft or explicitly confirm verified details. A later draft clears confirmation. A scan or very short document stays in review. Replace it with a readable export. Retry a failed field extraction from the review screen.
+
+**Delete resume** moves the entire record to private trash. Restore it from **Trash**. Delete or restore individual versions from **Version history**. Remove the final version by moving the parent to trash. No automatic purge is scheduled. Stored PDFs and database records continue to occupy space.
+
+Use synthetic documents in development. Before using any personal documents, set a non-synced, access-controlled storage directory and secure the PostgreSQL data directory and backups. This checkout may be inside OneDrive. Changing the storage directory does not migrate existing files. See [the resume API and schema](docs/architecture.md#private-resume-library).
 
 ## Environment variables
 
 | File | Variable | Purpose |
 | --- | --- | --- |
 | `frontend/.env.local` | `NEXT_PUBLIC_API_BASE_URL` | Public API origin, normally `http://127.0.0.1:8000`. Exclude the path. Restart Next.js or rebuild after changes. |
-| `frontend/.env.local` | `API_INTERNAL_URL` | Optional server-only FastAPI origin for account requests. Defaults to the public API origin. Use only a trusted backend. |
+| `frontend/.env.local` | `API_INTERNAL_URL` | Optional server-only FastAPI origin for account and resume requests. Defaults to the public API origin. Use only a trusted backend. |
 | `backend/.env` | `APP_ENV` | `development` (default), `test` or `production`. |
 | `backend/.env` | `DATABASE_URL` | Required server-only URL in the form `postgresql+psycopg://<user>:<encoded-password>@<host>:<port>/<database>`. Plain `postgresql://` also selects psycopg 3. |
 | `backend/.env` | `CORS_ORIGINS` | Required JSON list of permitted HTTP(S) origins. The example allows localhost and 127.0.0.1 on port 3000. |
 | `backend/.env` | `POSTGRES_PASSWORD` | Local initialization only. Matches the generated database URL. |
 | `backend/.env` | `SESSION_LIFETIME_SECONDS` | Absolute session lifetime, default 86400 seconds. Allowed range 1–2592000. Use the same value across API instances. |
+| `backend/.env` | `RESUME_STORAGE_DIR` | Absolute private path outside the frontend. Blank defaults to ignored `.local/resumes` under the repository. |
+| `backend/.env` | `RESUME_MAX_BYTES` | PDF bytes, default 5242880 (5 MiB), range 1024–26214400. Multipart overhead allowance is 8192 bytes. |
+| `backend/.env` | `RESUME_MAX_PAGES` | 20 pages by default, range 1–100. |
+| `backend/.env` | `RESUME_MAX_CHARS` | 120000 extracted characters per document, range 100–500000. |
+| `backend/.env` | `RESUME_TIMEOUT_SECONDS` | PDF subprocess deadline, default 10 seconds, range 1–60. |
 | `backend/.env` | `SECRET_KEY` | Reserved blank placeholder. Database sessions need no JWT signing key. |
 
 ## Verification and migrations
@@ -105,7 +118,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Downgrading removes account data. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
+Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
 
 For the browser suite, keep FastAPI and PostgreSQL running. Playwright starts Next.js if needed. From the root, use installed Chrome on Windows.
 
@@ -119,17 +132,17 @@ npm.cmd run build
 
 Alternatively, leave `BROWSER_CHANNEL` unset and run `npx playwright install chromium` once in `frontend`. The tests check the real response, interrupt a request to exercise the error state, retry against FastAPI and check a mobile viewport. Screenshots go under `frontend/test-results`. To serve a production build locally, stop the dev server and run `npm.cmd start` from `frontend`.
 
-After the build, run the account browser suite in the same PowerShell session from `frontend` with ports 3100 and 8100 free.
+After the build, run the account and resume browser suite in the same PowerShell session from `frontend` with ports 3100 and 8100 free.
 
 ```powershell
 Set-Location ../backend
 .\.venv\Scripts\python.exe -m tests.browser
 ```
 
-The runner starts an isolated test API and a Next.js production server with a 12-second test session lifetime. It creates a temporary database and removes it at the end. Use this runner for account tests. The separate `npm.cmd test` command covers the Phase 1 health UI.
+The runner starts an isolated test API and a Next.js production server with a 25-second test session lifetime. It creates a temporary database, a synthetic PDF and separate temporary storage and removes them at the end. Use this runner for account and resume tests. The separate `npm.cmd test` command covers the Phase 1 health UI.
 
 ## Scope and verification limits
 
-Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. No resume or AI workflows are active.
+Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. No OCR, model calls, tailoring or retrieval are active.
 
 See [architecture](docs/architecture.md), [decisions](docs/decisions.md), [traceability and results](docs/requirements-traceability.md) and [implementation order](docs/implementation-roadmap.md).

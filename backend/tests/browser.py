@@ -6,10 +6,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.error import URLError
 from urllib.request import urlopen
 
 from tests.database import isolated_database
+from tests.sample_pdf import pdf
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -22,11 +24,15 @@ def run() -> None:
         )
     browser_env = {**os.environ, "API_INTERNAL_URL": "http://127.0.0.1:8100"}
     browser_env.pop("DATABASE_URL", None)
-    with isolated_database():
+    with isolated_database(), TemporaryDirectory() as storage:
+        sample = Path(storage) / "sample.pdf"
+        sample.write_bytes(pdf())
+        browser_env["TEST_RESUME_PATH"] = str(sample)
         env = {
             **os.environ,
             "APP_ENV": "test",
-            "SESSION_LIFETIME_SECONDS": "12",
+            "RESUME_STORAGE_DIR": str(Path(storage) / "uploads"),
+            "SESSION_LIFETIME_SECONDS": "25",
             "CORS_ORIGINS": '["http://127.0.0.1:3100"]',
         }
         server = subprocess.Popen(

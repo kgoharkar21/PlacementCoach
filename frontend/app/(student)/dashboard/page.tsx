@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   FileText,
   BriefcaseBusiness,
@@ -16,7 +17,6 @@ import { requireProfile } from "@/lib/server-api";
 
 export const metadata = { title: "Dashboard | CareerPilot AI" };
 const modules = [
-  ["Resume Library", FileText],
   ["Smart Job Matching", BriefcaseBusiness],
   ["AI Resume Tailor", PenLine],
   ["Skill Gap Analyzer", ChartNoAxesColumn],
@@ -59,6 +59,19 @@ export default async function Dashboard() {
           Career tools
         </h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <li>
+            <Link
+              prefetch={false}
+              href="/resumes"
+              className="block h-full rounded-2xl border border-blue-200 bg-white p-5 text-brand hover:bg-blue-50"
+            >
+              <span className="mb-4 flex items-center justify-between">
+                <FileText size={22} />
+                <ArrowRight size={18} />
+              </span>
+              <h3 className="text-[15px] font-semibold">Resume Library</h3>
+            </Link>
+          </li>
           {modules.map(([label, Icon]) => (
             <li key={label} className="rounded-2xl border border-line bg-white p-5">
               <div className="mb-4 flex items-center justify-between">

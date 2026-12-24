@@ -53,13 +53,13 @@ export function StudentNav() {
     <>
       <nav
         aria-label="Student"
-        className="flex items-center gap-5 text-sm font-semibold max-sm:w-full sm:gap-8"
+        className="flex flex-wrap items-center gap-3 text-sm font-semibold max-sm:w-full sm:gap-8"
       >
-        {["dashboard", "profile"].map((item) => (
+        {["dashboard", "profile", "resumes"].map((item) => (
           <a
             key={item}
             href={"/" + item}
-            aria-current={path === "/" + item ? "page" : undefined}
+            aria-current={path.split("/")[1] === item ? "page" : undefined}
             className="capitalize text-muted hover:text-brand aria-[current=page]:text-brand"
           >
             {item}

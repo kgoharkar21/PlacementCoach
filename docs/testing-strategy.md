@@ -16,9 +16,16 @@ Use this plan with [AGENTS.md](../AGENTS.md), [requirements traceability](requir
 ## Phase 2 account tests
 
 - [API and security tests](../backend/tests/test_accounts.py) run with pytest and a genuine FastAPI Users provider. The [database fixture](../backend/tests/database.py) creates a randomized PostgreSQL database on loopback, upgrades, checks drift, downgrades and upgrades again. It removes only the test database it created. Use a development role with database creation privileges.
-- [Browser tests](../frontend/account-tests/accounts.spec.ts) use the production build and isolated services on ports 3100 and 8100. After `npm run build` in `frontend`, run `python -m tests.browser` in `backend` with the virtual environment activated. Set `BROWSER_CHANNEL=chrome` to use installed Chrome or install Playwright Chromium. The [runner](../backend/tests/browser.py) sets a 12-second session lifetime for this suite only.
+- [Browser tests](../frontend/account-tests/accounts.spec.ts) use the production build and isolated services on ports 3100 and 8100. After `npm run build` in `frontend`, run `python -m tests.browser` in `backend` with the virtual environment activated. Set `BROWSER_CHANNEL=chrome` to use installed Chrome or install Playwright Chromium. The [runner](../backend/tests/browser.py) sets a 25-second session lifetime for this suite only.
 - Check rejected registration values, case-insensitive duplicates, failed authentication, cookie flags, replay, tampering, server expiry, cross-user requests, forbidden owner fields, missing credentials, deleted identities and CSRF denials. Exercise a protected page in two tabs and confirm both lose access on sign-out.
 - Use generated credentials and synthetic profile details. Keep secrets out of screenshots and reports. Run the separate Phase 1 suite with `npm test` and the normal development services. Check workflow execution independently of local runs.
+
+## Phase 3 resume tests
+
+- Use [generated PDF fixtures](../backend/tests/sample_pdf.py) and the [resume suite](../backend/tests/test_resumes.py). Exercise the real parser with multiple pages, empty pages, labeled facts, missing values, malformed bytes, spoofed MIME, traversal names, active content, encryption and resource limits. Keep personal resumes out of the repository, logs and screenshots.
+- Test the owner, a second user and an anonymous client through FastAPI. Check both parent and child access, metadata-only pagination, duplicate names, distinct replacements, preview headers and bytes, draft and confirmation persistence, failed extraction and retry, and deletion and restoration. Force timeout and commit failure. Inspect the temporary directory for incomplete files and the database for partial writes.
+- Run the account browser runner against a fresh build. It provisions a separate temporary storage root. Verify library navigation and empty state, hold a real upload to observe progress, inspect the preview response, edit and reload, replace, trash, restore and check the original confirmation. Cover invalid uploads, save failures, narrow screens and anonymous URLs separately. Run both prior regression suites.
+- Measure only observed workloads. Review upper bounds, cleanup, transaction duration, deferred columns, list queries and PDF delivery. A passing synthetic suite does not measure extraction accuracy, production throughput or peak memory.
 
 ## Running and interpreting checks
 
@@ -36,7 +43,7 @@ Phase numbers follow the implementation prompts. The PDF uses a different sequen
 | --- | --- | --- |
 | P1 · Foundation | F01, S01, S02, S05 | Verify configuration, startup, live status, DB loss and recovery, migrations, CORS, safe errors, responsive UI, browser retry, lint and build. Track Compose and CI separately. |
 | P2 · Identity | F02–F04 | Test registration, login, logout, session expiry, onboarding, profile persistence, dashboard navigation and denial of anonymous and cross-user access. |
-| P3 · Resume library | F05–F08 | Test valid, malformed, oversized and scanned PDFs, evidence locations, corrections, private retrieval, replacement and agreed deletion behavior. |
+| P3 · Resume library | F05–F07 and source metadata for F08 | Test valid, malformed, oversized and scanned PDFs, evidence locations, corrections, private retrieval, replacement and restorable trash. Leave retrieval evaluation to P4. |
 | P4 · Retrieval | F08–F09 | Check ingestion, embeddings, scope before ranking, relevant and irrelevant results, missing evidence, invalid citations, malicious document instructions and isolation. |
 | P5 · Matching | F10–F12 | Verify JD extraction, all four evidence labels, ambiguous and missing facts, saved input versions and any documented scoring formula. |
 | P6 · Learning | F13–F14 | Verify time constraints, plan review, task edits, ordering, completion, persistence and confirmation before regeneration. |

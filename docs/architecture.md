@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1 and 2 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–3 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -31,7 +31,7 @@ Alembic shares the configured PostgreSQL database and declarative registry. The 
 | `PUT /api/v1/profile/me` | Validate the supplied subset, update only the authenticated owner's row and return the saved profile. Omitted values remain unchanged. Explicit null clears optional scalars and an empty array clears a list. Blank names, unsupported fields, user IDs and email overrides are rejected. |
 | `GET /api/v1/profile/completion` | Return completed field count, total and integer percent. The dashboard uses the equivalent value already in the profile response. |
 
-**Request path.** The browser posts account changes and profile edits through a Next.js handler that permits only the four write operations. FastAPI requires an allowed Origin and `X-CareerPilot: 1` on these mutations, with explicit CORS settings. Server-rendered pages request the profile directly from FastAPI, forwarding only the session cookie. Responses are private and uncached. Invalid, expired, deleted and inactive identities fail authentication. A missing profile produces a safe 404. No route accepts an owner selector.
+**Request path.** The browser posts account changes and profile edits through a Next.js handler that allowlists four account writes and the resume operations documented below. FastAPI requires an allowed Origin and `X-CareerPilot: 1` on these mutations, with explicit CORS settings. Server-rendered pages request the profile directly from FastAPI, forwarding only the session cookie. Responses are private and uncached. Invalid, expired, deleted and inactive identities fail authentication. A missing profile produces a safe 404. No route accepts an owner selector.
 
 **Session lifecycle.** The provider issues an opaque random token in `__Host-careerpilot` with Secure, HttpOnly, SameSite=Lax and path `/`. Only its SHA-256 digest is persisted. FastAPI Users checks the database session age and associated active identity on each protected request. No JWT issuer, audience or signature is involved. Expiration uses a fixed lifetime (default one day). The server supplies the expiry time to the UI to redirect an idle page. Logout revokes the current token and notifies other tabs. Independent sessions remain separate.
 
@@ -40,6 +40,33 @@ Alembic shares the configured PostgreSQL database and declarative registry. The 
 **Completion.** Name, identity email, college, degree, branch, graduation year, skills, interests, target roles and locations have equal weight. Each nonempty field contributes 10 percentage points. Phone is excluded. Completion does not gate access. The UI accepts comma-separated lists and submits changed fields. First login opens optional profile setup. Subsequent logins open the dashboard.
 
 The remaining sections describe the broader product design. Only the public foundation and account operations above are active.
+
+## Private resume library
+
+The dashboard opens `/resumes`. The other pages are `/resumes/upload`, `/resumes/[resumeId]` for history and `/resumes/[resumeId]/versions/[versionId]` for review. Server-rendered reads forward the opaque cookie. The same-origin handler restricts methods and paths, streams multipart bodies and previews, and forwards the origin and custom header for FastAPI mutation checks. Responses use private, no-store caching. The UI reports uploading and processing during one request. The database only publishes committed results.
+
+The [router](../backend/app/api/routes/resumes.py) uses the existing session dependency. Paths below are relative to `/api/v1/resumes`. For each child operation the service checks both IDs against the owner derived from the session. Anonymous requests with valid request headers receive 401, disallowed mutation origins 403 and foreign or hidden records 404. No storage ID is returned.
+
+| Method | Suffix | Contract |
+| --- | --- | --- |
+| GET | root | Owner library with `page`, `page_size` (default 10, maximum 50), `trash` (default false), and total. |
+| GET | `/limits` | Authenticated size and page limits. An optional `rid` checks access before replacement. |
+| POST | root or `/{rid}/versions` | One multipart `file` with Content-Length. Create a new source or append a version, returning metadata with 201. |
+| GET | `/{rid}` or `/{rid}/versions` | Current summary or descending metadata history including individually trashed versions. |
+| GET | `/{rid}/versions/{vid}` | Original page text, normalized text, extraction, draft, corrections and review timestamps. |
+| GET | `/{rid}/versions/{vid}/preview` | Stream the original PDF inline under a fixed filename after authorization. |
+| PUT | `/{rid}/versions/{vid}/extracted-data` | Submit the complete structured `data` and explicit boolean `confirm`. |
+| POST | `/{rid}/versions/{vid}/retry` | Retry failed structured extraction from persisted page text. A successful draft or prior corrections prevent retry. |
+| DELETE | `/{rid}` or `/{rid}/versions/{vid}` | Move to private trash, returning 204. Deleting the last active version alone returns 409. |
+| POST | `/{rid}/restore` or `/{rid}/versions/{vid}/restore` | Restore the selected item and return 204. Restore the parent first. |
+
+[Migration 0003](../backend/migrations/versions/0003_resume_library.py) adds one `resumes` parent per source, with owner FK to `auth_users`, creation and trash times and a monotonic counter. Each `resume_versions` row has a UUID, composite parent/owner FK, unique number within the parent, unique private object UUID, display filename, media type, size, upload time, state and separate correction, confirmation and trash timestamps. JSONB columns hold ordered pages, extraction metadata, original proposed facts and optional corrections. They are deferred for metadata reads. Owner, deletion and ordering indexes support lists. Parent row locks serialize numbering and trash operations. The highest active number is current. Restoring the parent retains individual trash flags.
+
+The [file service](../backend/app/services/resume_files.py) rejects unsafe names, unsupported extension or MIME, over-limit uploads and invalid PDF headers or EOF. It writes through the [private storage interface](../backend/app/storage/resumes.py) with exclusive random names and bounded chunks. The local adapter has no public mount. FastAPI releases the authentication connection before parsing. A semaphore admits two simultaneous uploads per process. A time-limited [pypdf subprocess](../backend/app/services/pdf_worker.py) reads a private file handle with strict parsing, selected 12 MiB decompression limits and [configurable limits](../README.md#environment-variables). It rejects encrypted, malformed and over-limit documents, catalog-level automatic actions, named scripts and embedded file trees. It produces ordered page text, including blank pages. Temporary upload resources close after reading. Failed uploads and failed database writes trigger file cleanup. A process crash between stores can leave an orphan. File and database transactions cannot commit atomically.
+
+The [deterministic extractor](../backend/app/services/resume_parser.py) uses explicit headings, contact patterns, labels and date ranges. [Pydantic schemas](../backend/app/schemas/resume.py) validate personal details, links, summary, skill categories, education, employment, projects, certifications and achievements. Missing values stay null or empty. Metadata includes the parser, normalized character and page counts, insufficient-text flag and exact matching page numbers by field path. Matches can be ambiguous. Always check the source. Page order, identifiers, ownership and untouched evidence are available for later ingestion. No chunks, embeddings or retrieval exist.
+
+Fewer than 30 alphanumeric characters triggers a scan warning. Suggestions start in `needs_review`. The saved correction overrides the proposed fields for display. Confirmation of nonempty details sets `ready` only with sufficient text. Saving a draft clears confirmation. A field extractor failure persists `failed` with the source intact. PDF-level rejection creates no version. An original PDF preview is separate from any future generated export.
 
 ## Product and journey
 
@@ -123,7 +150,7 @@ Use consistent responsive components, spacing, typography and colors. Provide ke
 
 ## Backend contract
 
-The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account API above supersedes the suggested profile routes. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
 
 | Group | Suggested operations | Responsibility |
 | --- | --- | --- |
@@ -145,7 +172,7 @@ Use typed schemas, safe error codes and messages, pagination and idempotency key
 
 ## Relational model
 
-PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope private rows by owner directly or through enforced parent relationships, timestamp changes and apply row-level security where supported. Use migrations. Types, indexes and snapshot representation remain open.
+PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope private rows by owner directly or through enforced parent relationships, timestamp changes and apply row-level security where supported. Use migrations. The implemented account and source tables are described above. Future snapshot representation remains open.
 
 | Entity | Relationships and state |
 | --- | --- |

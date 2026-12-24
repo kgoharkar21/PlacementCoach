@@ -79,7 +79,11 @@ test("student edits a persistent profile, reloads, signs out and signs back in",
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
   await page.getByRole("link", { name: "Go to dashboard", exact: true }).click();
   await expect(page.getByText("Welcome, Test")).toBeVisible();
-  await expect(page.getByText("Coming soon")).toHaveCount(8);
+  await expect(page.getByText("Coming soon")).toHaveCount(7);
+  await expect(page.getByRole("link", { name: "Resume Library" })).toHaveAttribute(
+    "href",
+    "/resumes",
+  );
   await page.screenshot({ path: info.outputPath("dashboard.png"), fullPage: true });
   await page.getByRole("link", { name: "Edit profile" }).click();
   await page.getByLabel("Full name").fill("Updated Student");
@@ -114,18 +118,146 @@ test("mobile onboarding can be skipped and navigation remains accessible", async
 });
 
 test("expired sessions cannot reopen private pages", async ({ page }) => {
+  test.setTimeout(45000);
   const student = account();
   await register(page, student);
   await login(page, student);
   await expect(page.getByText("Set up your profile")).toBeVisible();
-  await expect(page).toHaveURL(/notice=expired/, { timeout: 18000 });
+  await expect(page).toHaveURL(/notice=expired/, { timeout: 32000 });
   await expect
     .poll(
       async () => (await page.context().cookies()).some((c) => c.name === "__Host-careerpilot"),
-      { timeout: 18000, intervals: [1000] },
+      { timeout: 32000, intervals: [1000] },
     )
     .toBe(false);
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText(student.email)).toHaveCount(0);
+});
+
+async function openLibrary(page: Page) {
+  const student = account();
+  await register(page, student);
+  await login(page, student);
+  await page.getByText("Skip for now", { exact: false }).click();
+  await page.getByRole("link", { name: "Resume Library" }).click();
+  await expect(page.getByText("No resumes yet")).toBeVisible();
+}
+async function uploadResume(page: Page) {
+  await expect(page.getByLabel("Resume PDF")).toBeEnabled();
+  await page.getByLabel("Resume PDF").setInputFiles(process.env.TEST_RESUME_PATH!);
+  const preview = page.waitForResponse((res) => res.url().endsWith("/preview"), { timeout: 9000 });
+  await page.getByRole("button", { name: "Upload PDF" }).click();
+  await expect(page.getByText("Needs review · Automatic extraction")).toBeVisible({
+    timeout: 8000,
+  });
+  const response = await preview;
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect(response.headers()["cache-control"]).toContain("no-store");
+}
+test("resume upload, review, version history, private trash and recovery", async ({
+  page,
+}, info) => {
+  await openLibrary(page);
+  await page.getByRole("link", { name: "Upload resume" }).click();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/v1/resumes",
+    async (route) => {
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const upload = uploadResume(page);
+  await expect(page.getByRole("progressbar", { name: "Upload progress" })).toBeVisible();
+  release();
+  await upload;
+  const original = page.url();
+  const preview = await page.getByTitle("Original PDF").getAttribute("src");
+  await expect(page.getByLabel("Full name")).toHaveValue("Sample Student");
+  await expect(page.getByLabel("Technical skills")).toHaveValue("SQL\nGit");
+  await page.getByLabel("Full name").fill("Corrected Student");
+  await page.getByRole("textbox", { name: "Description", exact: true }).fill("Updated project");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Full name")).toHaveValue("Corrected Student");
+  await expect(page.getByRole("textbox", { name: "Description", exact: true })).toHaveValue(
+    "Updated project",
+  );
+  await page.getByRole("button", { name: "Confirm details" }).click();
+  await expect(page.getByText("Ready · Confirmed")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("resume.png") });
+  await page.getByText("Original extracted text").click();
+  await expect(page.locator("pre")).toContainText("Sample Student");
+  expect((await (await page.request.get(preview!)).body()).subarray(0, 5).toString()).toBe("%PDF-");
+  await page.getByRole("link", { name: "Upload new version" }).click();
+  await uploadResume(page);
+  await expect(page.getByLabel("Full name")).toHaveValue("Sample Student");
+  await page.getByRole("link", { name: "Version history" }).click();
+  await expect(page.getByRole("link", { name: "View details" })).toHaveCount(2);
+  await expect(page.getByText("Version 2 is current.", { exact: false })).toBeVisible();
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.getByText("Delete version").first().click();
+  await expect(page.getByText("Version 1 is current.", { exact: false })).toBeVisible();
+  await page.getByText("Restore version").click();
+  await expect(page.getByText("Version 2 is current.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Resume Library" }).click();
+  await page.getByRole("button", { name: "Delete resume" }).click();
+  await expect(page.getByText("No resumes yet")).toBeVisible();
+  expect((await page.request.get(preview!)).status()).toBe(404);
+  await page.getByRole("link", { name: "Trash" }).click();
+  await page.getByText("Restore resume").click();
+  await expect(page.getByText("Trash is empty")).toBeVisible();
+  await page.goto(original);
+  await expect(page.getByLabel("Full name")).toHaveValue("Corrected Student");
+  await expect(page.getByText("Ready · Confirmed")).toBeVisible();
+});
+
+test("mobile resume validation, failed save and corrections", async ({ page }, info) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openLibrary(page);
+  await page.getByRole("link", { name: "Upload resume" }).click();
+  const input = page.getByLabel("Resume PDF");
+  await expect(input).toBeEnabled();
+  await input.setInputFiles({
+    name: "file.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("invalid"),
+  });
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Choose a PDF");
+  await input.setInputFiles({
+    name: "file.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("invalid"),
+  });
+  await page.getByRole("button", { name: "Upload PDF" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("damaged or unreadable");
+  await uploadResume(page);
+  await page.screenshot({ path: info.outputPath("mobile-resume.png") });
+  await page.getByLabel("Phone").fill("invalid");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("phone");
+  await page.getByLabel("Phone").fill("");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await page.getByLabel("Title", { exact: true }).last().fill("Verified project");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Title", { exact: true }).last()).toHaveValue("Verified project");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("anonymous visitors cannot open resumes or request original files", async ({ page }) => {
+  const path = "/resumes/" + randomUUID() + "/versions/" + randomUUID();
+  for (const route of ["/resumes", "/resumes/upload", path]) {
+    await page.goto(route);
+    await expect(page).toHaveURL(/\/login\?notice=required/);
+  }
+  expect((await page.request.get("/api/v1" + path + "/preview")).status()).toBe(401);
 });

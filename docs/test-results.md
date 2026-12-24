@@ -1,5 +1,27 @@
 # CareerPilot AI test results
 
+## Phase 3 results
+
+**24–25 December 2026 · Windows x64 · Python 3.12.14 · PostgreSQL 17.12 · Node 24 · Chrome.** The pre-change regression run passed 26 backend tests in 10.08 s, three health browser tests in 7.1 s and five account browser tests in 26.8 s. The final run passed **34/34 backend tests and 11/11 browser tests**, including those earlier cases. The suites changed between runs. Their times are observations of different workloads.
+
+| Local check | Result | Evidence |
+| --- | --- | --- |
+| Backend · `python -m pytest -q --durations=6 -x --tb=short` | 34 passed in 16.00 s | 12 foundation, 14 account and [eight resume tests](../backend/tests/test_resumes.py) with temporary storage and real migrated PostgreSQL. |
+| Health · `npm.cmd test` | 3 passed in 3.5 s | Live health, simulated browser network interruption and retry, mobile layout. The separate physical PostgreSQL outage and recovery record is from Phase 1. |
+| Production frontend · `python -m tests.browser` | 8 passed in 45.6 s | Five account journeys and three [resume journeys](../frontend/account-tests/accounts.spec.ts). Expiry took 26.3 s with a 25-second test session. The complete upload, edit, confirm, replace, trash and recover journey took 7.7 s. |
+| Migrations and development services | Passed | `alembic upgrade head`, `alembic current` and `alembic check` confirmed `0003_resume_library` without drift. The disposable databases passed downgrade to 0001 and re-upgrade. Six tables including migration tracking were present in development. No temporary test databases remained. The restarted API reported a connected database and denied anonymous library reads. |
+| Code quality | Passed | Ruff lint and format checks on 38 Python files, pip check, ESLint, `tsc --noEmit` and `npm.cmd run build`. The successful build reported 2.4 s to compile and 4.2 s for TypeScript. |
+| Review | Passed locally | Inspected the protected original PDF with visible fixture text in desktop and 375 px Chrome captures. Reviewed the exposed routes and checked the [file inventory](requirements-traceability.md#phase-3-files). |
+| Docker Compose and remote GitHub Actions | Untested | No container or hosted execution verified. |
+
+**Security and consistency.** Anonymous uploads and previews were denied. A second account could not discover, read, replace, modify, preview, trash, restore or retry the first account’s source. Tests rejected injected form fields, bad origins, unsafe names, MIME mismatch, invalid signatures, malformed and encrypted files, named script actions, excessive size, pages and text. Captured error responses and test logs were checked for synthetic markers. A simulated worker timeout and database commit failure left no partial file or source. Concurrent replacements produced versions 2 and 3. Trash preserved files, hid previews and restored the previous corrections. AC-02 passed with synthetic evidence.
+
+**Performance review.** SQLAlchemy instrumentation counted two resume-table statements for one source and two for three sources with five total versions. Counts exclude identity queries. Neither listing selected page text or parsed fields. The upload form reads its limits separately without querying the library. Uploads use spooled multipart files and 64 KiB private storage writes. Previews stream 64 KiB chunks. A dedicated subprocess bounds PDF work, with at most two concurrent uploads per API process. The editor reads form values at save time. The review response still includes original evidence, and history loads all version metadata for one source. Query counts do not establish latency or throughput. No production load, memory, cold-start, large-history or extraction accuracy benchmark was collected.
+
+**Issues resolved and limits.** Early checks caught a deprecated synthetic action helper, ambiguous browser selectors, an upload hydration race and insufficient test session duration. The browser suite now waits for file selection to become interactive and still tests actual expiry. A direct PDF stream in the synthetic fixture parsed but rendered blank in Chrome. Writing an indirect page stream fixed the preview. A Windows generated-file permission error cleared on rebuild. No production session setting changed.
+
+The parser is a deterministic baseline. Unusual layouts can miss or misclassify fields. Blank pages exercise insufficient text. Image-heavy real documents, other browsers, malicious document containment, malware scanning, hard process memory limits, cloud storage, machine crashes during commit, permanent erasure and disaster recovery were not validated. No private student resumes were used. OCR, external AI and RAG remain unimplemented.
+
 ## Phase 2 results
 
 **24 December 2026 · Windows x64 · local PostgreSQL 17.12 · Chrome.** Before edits, the 12 foundation backend tests, three browser tests, lint, migrations and production build passed. Final combined results were **26/26 backend tests and 8/8 browser tests**. The original 15 tests are included in those totals.
