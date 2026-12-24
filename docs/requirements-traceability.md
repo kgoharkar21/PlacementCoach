@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Phase 3 local verification.** F01, F02, F05 and F06 passed locally. F03 and F04 have later product requirements. F07 supports replacement and reversible deletion under D18. Permanent retention is open. F08–F27 remain unbuilt. [Phase 3 evidence](test-results.md#phase-3-results) includes the earlier regression suites. Docker Compose and remote GitHub Actions remain untested.
+**Phase 4 local verification.** F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Future sources, agents, the full Career Assistant and F10–F27 remain unbuilt. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -16,9 +16,9 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · seven upcoming modules, activity and settings pending |
 | F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Verified locally · owner-only uploads, listing, preview and version history |
 | F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Verified locally · deterministic baseline and explicit review, no OCR or live AI |
-| F07 | §§9.2, 13 · P3 | Pack + D18 | Replace or delete a source. Retain sources until a permanent policy is approved. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Source versions and private trash verified · permanent purge and future dependencies pending |
-| F08 | §§7–8 · P3–P4 | Core | Share one ingestion pipeline for resumes, JDs, interview material, learning and approved career documents. Normalize safely, overlap chunks, preserve metadata, embed and persist vectors with readiness and owner. Verify re-embedding after a model change. | Unbuilt |
-| F09 | §§8, 13 · P4 | Core | Apply document access and metadata filters before semantic ranking. Build grounded context with valid source IDs, page and section. Test relevance, irrelevant results, missing evidence, incorrect citations, embedded instructions and cross-user isolation. | Unbuilt |
+| F07 | §§9.2, 13 · P3 | Pack + D18 | Replace or delete a source. Retain sources until a permanent policy is approved. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Source and version trash hides retained evidence, restoration tested · permanent erasure pending |
+| F08 | §§7–8 · P3–P4 | Core | Share one ingestion pipeline for resumes, JDs, interview material, learning and approved career documents. Normalize safely, overlap chunks, preserve metadata, embed and persist vectors with readiness and owner. Verify re-embedding after a model change. | Verified for resume originals and explicit re-indexing · integrations for future source types pending |
+| F09 | §§8, 13 · P4 | Core | Apply document access and metadata filters before semantic ranking. Build grounded context with valid source IDs, page and section. Test relevance, irrelevant results, missing evidence, incorrect citations, embedded instructions and cross-user isolation. | Local exact search, pre-ranking isolation, relevance, context and citations tested · quality limits recorded |
 | F10 | §§4, 6.3 · P5 | Core | Paste and save a JD with optional company, role, location and URL. Extract title, summary, responsibilities, required and preferred skills, technical criteria, experience, education and keywords. Show incomplete fields for correction. JD file upload is optional. | Unbuilt |
 | F11 | §§6.3, 14, 19 · P5 | Core + Open | Compare the selected resume and profile against every requirement. Preserve matched, partial, missing and unverified with evidence or reasons. Show relevant projects, experience, qualifications, gaps and next actions. Save input revisions. No inference of inability from absence. See D05. | Unbuilt |
 | F12 | §§0, 6.3 · P5 | Pack | If a percentage is used, publish and test its calculation. Explain limitations. No ATS, shortlisting or hiring guarantees. | Unbuilt |
@@ -43,16 +43,68 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | ID | Source | Verification target | Status |
 | --- | --- | --- | --- |
 | S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · responsive health, accounts and resume workflows |
-| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped resume API, pagination, retries, schema and migrations tested |
-| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded PDF processing and failed field retry only, agent workflows unbuilt |
-| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · profile, source, version and preview isolation verified, RLS and future resources pending |
-| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · local private storage, trash, safe errors, CSRF controls and cookies tested |
-| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · foundation, account and resume suites passed locally |
+| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · scoped RAG operations, background status, migration and retries tested |
+| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded ingestion, leased attempts and provider failure handling tested, agents unbuilt |
+| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · accounts, files, documents, chunks and citations tested, RLS and future resources pending |
+| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · local-only inference, injection cases, private storage, no-store and trash tested |
+| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · regression suites and small local retrieval evaluation executed |
 | S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 4 verification
+
+The Phase 4 request authorized pgvector. The user approved local MiniLM-L6-v2 and Qwen2.5 1.5B downloads. See D22–D25 in [decisions](decisions.md), [shared retrieval](architecture.md#shared-retrieval) and [test evidence](test-results.md#phase-4-results). AC-17 and AC-18 are future product and agent acceptance cases. The underlying retrieval and ingestion checks do not certify those workflows.
+
+## Phase 4 files
+
+Created 18 files.
+
+```text
+backend/app/api/routes/rag.py
+backend/app/rag/__init__.py
+backend/app/rag/backfill.py
+backend/app/rag/chunking.py
+backend/app/rag/grounding.py
+backend/app/rag/ingest.py
+backend/app/rag/local.py
+backend/app/rag/providers.py
+backend/app/rag/retrieval.py
+backend/app/rag/sources.py
+backend/app/schemas/rag.py
+backend/migrations/versions/0004_rag_documents.py
+backend/mypy.ini
+backend/requirements-local.txt
+backend/tests/rag_eval.py
+backend/tests/test_rag.py
+scripts/download_models.py
+scripts/install_pgvector.py
+```
+
+Modified 16 files.
+
+```text
+README.md
+backend/.env.example
+backend/app/api/routes/resumes.py
+backend/app/core/config.py
+backend/app/main.py
+backend/app/models/__init__.py
+backend/app/services/resumes.py
+backend/requirements-dev.txt
+backend/requirements.txt
+docs/architecture.md
+docs/decisions.md
+docs/implementation-roadmap.md
+docs/requirements-traceability.md
+docs/test-results.md
+docs/testing-strategy.md
+infra/docker-compose.yml
+```
+
+Local state outside Git includes the two provider switches in `backend/.env`, Python packages in `backend/.venv`, the verified archive and Windows extension under `.local`, model artifacts in `.local/models`, migration 0004 in the development database and generated caches and test outputs. No frontend code, source specification, earlier migration or permanent rule changes.
 
 ## Phase 3 verification
 
-AC-02 combines successful owner upload, original preview, parsed details and persisted edits with anonymous denial and cross-user tests. See the [test record](test-results.md#phase-3-results) and [API contract](architecture.md#private-resume-library). The user's Phase 3 clarification requires restorable private trash without automatic purge until retention is approved. Record D18 in the next specification revision. F08 has source text and metadata only. No ingestion, embeddings or retrieval have started.
+AC-02 combines successful owner upload, original preview, parsed details and persisted edits with anonymous denial and cross-user tests. See the [test record](test-results.md#phase-3-results) and [API contract](architecture.md#private-resume-library). The user's Phase 3 clarification requires restorable private trash without automatic purge until retention is approved. Record D18 in the next specification revision. At the Phase 3 milestone F08 covered source text and metadata only.
 
 ## Phase 3 files
 

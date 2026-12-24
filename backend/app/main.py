@@ -7,15 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.api.routes import auth, profile, resumes
+from app.api.routes import auth, profile, rag, resumes
 from app.api.routes.health import router
 from app.core.config import Settings, load_settings
 from app.core.errors import configure_errors
 from app.database.connection import create_db_engine
+from app.rag.ingest import Indexer
+from app.rag.local import configured
+from app.rag.providers import Providers
 from app.storage.resumes import LocalFiles
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, providers: Providers | None = None
+) -> FastAPI:
     config = settings or load_settings()
 
     @asynccontextmanager
@@ -32,6 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             hide_parameters=True,
         )
         app.state.sessions = async_sessionmaker(async_engine, expire_on_commit=False)
+        app.state.indexer = Indexer(
+            config, providers or configured(config), app.state.sessions
+        )
         try:
             yield
         finally:
@@ -50,7 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> Response:
         response = await call_next(request)
         if request.url.path.startswith(
-            ("/api/v1/auth/", "/api/v1/profile/", "/api/v1/resumes")
+            ("/api/v1/auth/", "/api/v1/profile/", "/api/v1/resumes", "/api/v1/rag/")
         ):
             response.headers["Cache-Control"] = "private, no-store"
         return response
@@ -67,4 +75,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(profile.router, prefix="/api/v1")
     app.include_router(resumes.router, prefix="/api/v1")
+    app.include_router(rag.router, prefix="/api/v1")
     return app

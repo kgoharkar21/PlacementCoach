@@ -1,10 +1,10 @@
 # CareerPilot AI
 
-CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
+CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library and a backend retrieval API for confirmed versions. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
 
-## Upgrading from Phase 1 or 2
+## Upgrading from Phases 1–3
 
-Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL and follow [the startup steps](#start-the-application) to apply pending account and resume migrations and restart both servers. No external identity account, API key or email service is required.
+Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations including revision 0004 and restart both servers. No external identity account, API key or email service is required.
 
 ## First-time setup
 
@@ -36,9 +36,18 @@ backend\.venv\Scripts\python.exe scripts/local_postgres.py start
 
 The helper initializes `.local/pgdata` with password authentication and binds to 127.0.0.1. Run it under the same Windows account each time. To stop the database while preserving data, run `backend\.venv\Scripts\python.exe scripts/local_postgres.py stop`.
 
+The embedded Windows distribution does not contain pgvector. Install the extension once after initializing PostgreSQL. This workspace already has it. This development recipe uses the [community Windows build](https://github.com/andreiramani/pgvector_pgsql_windows) of pgvector 1.0.0 for PG17 x64. The installer verifies the pinned SHA-256 and installs only the DLL, control and creation SQL in the project-local distribution. For another server use [upstream build instructions](https://github.com/pgvector/pgvector#installation) or a managed pgvector-enabled database.
+
+```powershell
+Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/andreiramani/pgvector_pgsql_windows/main/zip/1.0.0/vector.v1.0.0-pg17.zip" -OutFile .local/vector.v1.0.0-pg17.zip
+backend\.venv\Scripts\python.exe scripts/install_pgvector.py
+```
+
+The migration executes `CREATE EXTENSION IF NOT EXISTS vector`. A missing control file means the extension package is missing on the server. Have the database administrator install or enable it if the migration role lacks permission. Ensure disposable test databases can create the extension too.
+
 ### Docker Compose
 
-With the Docker engine and Compose v2 running, use the following command.
+With the Docker engine and Compose v2 running, use the following command. Compose now uses `pgvector/pgvector:pg17` with the existing PG17 data volume. Back up existing data before changing images.
 
 ```powershell
 docker compose --env-file backend/.env -f infra/docker-compose.yml up -d --wait
@@ -49,6 +58,17 @@ Stop with `docker compose --env-file backend/.env -f infra/docker-compose.yml do
 ### Existing PostgreSQL
 
 Skip both local starters. Have a database owner create an empty development database, for example with `createdb -h 127.0.0.1 -U <owner> careerpilot`. Set `DATABASE_URL` to that database using the role authorized to run migrations. Do not use a production database for tests.
+
+## Local retrieval models
+
+The core application and ordinary tests only need the backend requirements and pgvector. The optional CPU packages and weights below enable live retrieval and grounded answers. The approved models are installed in this checkout. Use Python 3.12 on Windows x64. Run from the repository root for a new install.
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install --only-binary=:all: --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu -r backend/requirements-local.txt
+backend\.venv\Scripts\python.exe scripts/download_models.py
+```
+
+Set `RAG_EMBEDDING_PROVIDER=local` and `RAG_LLM_PROVIDER=local` in `backend/.env` and restart the API. Both default to `disabled` in the example. Downloads are pinned and verified in ignored `.local/models`. Inference uses local files. No provider key is needed. A missing model or invalid provider response produces a safe failure. No synthetic model serves application traffic.
 
 ## Start the application
 
@@ -87,6 +107,34 @@ Open the [library](http://127.0.0.1:3000/resumes) after signing in. Upload a PDF
 
 Use synthetic documents in development. Before using any personal documents, set a non-synced, access-controlled storage directory and secure the PostgreSQL data directory and backups. This checkout may be inside OneDrive. Changing the storage directory does not migrate existing files. See [the resume API and schema](docs/architecture.md#private-resume-library).
 
+## Verify retrieval
+
+Confirm a text-readable resume in the library. The API registers the version and schedules indexing after the review transaction commits. Search uses original page text only. Run the following commands from the root in a new PowerShell window. The first three commands use disposable PostgreSQL databases and synthetic PDFs. The last command is an optional trusted operator backfill for one existing owner. Replace the UUID placeholder before running it.
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m pytest -q tests/test_rag.py
+.\.venv\Scripts\python.exe -m tests.rag_eval
+.\.venv\Scripts\python.exe -m tests.rag_eval --holdout
+.\.venv\Scripts\python.exe -m app.rag.backfill --owner <student-uuid>
+```
+
+Use `--reindex` after an intentional embedding space or chunk configuration change. Existing compatible versions are skipped. See the [authenticated API](docs/architecture.md#shared-retrieval) and [evaluation results](docs/test-results.md#phase-4-results). There is no assistant screen. API testing from the signed-in frontend origin can use the existing session through the browser console on the same loopback host.
+
+```javascript
+const rag = async (path, body = {}) => {
+  const r = await fetch("http://127.0.0.1:8000/api/v1/rag/" + path, {
+    method: "POST", credentials: "include",
+    headers: { "X-CareerPilot": "1", "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  })
+  return r.json()
+}
+await rag("documents/backfill")
+await rag("search", { query: "Which technical skills are listed?", top_k: 2 })
+await rag("query", { query: "Which technical skills are listed?" })
+```
+
 ## Environment variables
 
 | File | Variable | Purpose |
@@ -103,6 +151,11 @@ Use synthetic documents in development. Before using any personal documents, set
 | `backend/.env` | `RESUME_MAX_PAGES` | 20 pages by default, range 1–100. |
 | `backend/.env` | `RESUME_MAX_CHARS` | 120000 extracted characters per document, range 100–500000. |
 | `backend/.env` | `RESUME_TIMEOUT_SECONDS` | PDF subprocess deadline, default 10 seconds, range 1–60. |
+| `backend/.env` | `RAG_EMBEDDING_PROVIDER`, `RAG_LLM_PROVIDER` | Independently choose `disabled` or `local`. Local answers use Qwen2.5 1.5B Instruct Q4_K_M. |
+| `backend/.env` | `RAG_EMBEDDING_MODEL`, `RAG_DIMENSIONS` | Local `all-MiniLM-L6-v2` requires 384 dimensions. |
+| `backend/.env` | `RAG_CHUNK_CHARS`, `RAG_OVERLAP` | Defaults 600 and 80 characters. Overlap must stay below half the maximum. MiniLM also caps each span at 254 content tokens. |
+| `backend/.env` | `RAG_METRIC`, `RAG_TOP_K`, `RAG_THRESHOLD` | Exact `cosine` (default) or `l2`, 5 results by default (1–20), score floor 0.38 (0–1). Recalibrate for other metrics or models. |
+| `backend/.env` | `RAG_CONTEXT_TOKENS` | Default 3000 for evidence with conservative UTF-8 accounting. The local model also checks the final prompt against its 4096-token window. |
 | `backend/.env` | `SECRET_KEY` | Reserved blank placeholder. Database sessions need no JWT signing key. |
 
 ## Verification and migrations
@@ -118,7 +171,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
+Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
 
 For the browser suite, keep FastAPI and PostgreSQL running. Playwright starts Next.js if needed. From the root, use installed Chrome on Windows.
 
@@ -143,6 +196,6 @@ The runner starts an isolated test API and a Next.js production server with a 25
 
 ## Scope and verification limits
 
-Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. No OCR, model calls, tailoring or retrieval are active.
+Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, tailoring, matching and the career assistant remain unimplemented.
 
 See [architecture](docs/architecture.md), [decisions](docs/decisions.md), [traceability and results](docs/requirements-traceability.md) and [implementation order](docs/implementation-roadmap.md).

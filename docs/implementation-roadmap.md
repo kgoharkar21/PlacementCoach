@@ -2,7 +2,7 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 3 resume library (P3, PDF phase 2).** Local PDF upload, private preview, versioning, deterministic extraction, review, correction, confirmation and reversible trash are implemented. See [Phase 3 results](test-results.md#phase-3-results) and [remaining requirements](requirements-traceability.md). Phase 4 has not started and requires explicit user approval.
+**Current milestone — Phase 4 shared retrieval (P4, PDF phase 4).** Confirmed resume originals now support local indexing, exact pgvector retrieval and extractive answers with verified citations. Read the [evaluation and limitations](test-results.md#phase-4-results). Phase 5 has not started. JD analysis, matching, agent workflows and the Career Assistant remain unimplemented.
 
 ## Sequence and dependencies
 
@@ -12,9 +12,9 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 | --- | --- | --- | --- |
 | 0 · Foundation | P1 | F01, S02, S05 | Inspect existing work. Document stack choices. Set up frontend, backend, environment examples, scripts, ignores, local DB with Compose, migrations, lint and basic CI. Show both startup commands, working landing page, UI-to-API health request and a real PostgreSQL connection. No AI implementation. |
 | 1 · Identity | P2 | F02–F04, S01, S04 | Registration, session, onboarding, dashboard, profile edits and logout work on desktop and mobile. Unauthenticated and second-user checks fail safely. |
-| 2 · Resume library | P3 | F05–F08 | Upload privately, extract, review, correct, confirm and retrieve an owned resume. Verify multi-source handling and failures. Preserve originals and restore trashed parents and versions under D18. Retain owner, page and evidence metadata. F08 ingestion remains unbuilt. |
+| 2 · Resume library | P3 | F05–F08 | Upload privately, extract, review, correct, confirm and retrieve an owned resume. Verify multi-source handling and failures. Preserve originals and restore trashed parents and versions under D18. Retain owner, page and evidence metadata. P4 consumes the original page text. |
 | 3 · JD and match | P5 | F10–F12 | Save a pasted JD, correct extraction and compare against reviewed facts. Show all requirements with supporting evidence or reasons, priority gaps and next steps. |
-| 4 · Shared retrieval | P4, P3 overlap | F08–F09, S03–S05 | Persist vectors, filter before search, validate references and evaluate retrieval quality. Prove isolation, including malicious document text. Integrate retrieval into matching. |
+| 4 · Shared retrieval | P4, P3 overlap | F08–F09, S03–S05 | Persist vectors, filter before search, validate references and evaluate retrieval quality. Prove isolation, including malicious document text. Local resume retrieval verified. Integration with matching remains a future task. |
 | 5 · Tailoring | P7, first part | F15–F18 | Run the scoped LangGraph workflow. Validate every claim and create a version with traceable facts. Show a private locked preview. Deny all exports before a pass. |
 | 6 · Quiz gate | P7, second part | F19–F21 | Validate five questions and server-only grading. Exercise all six scores, unlimited retries, direct downloads, forged state, old attempts and regeneration. Grant access only to the matching owner and version. |
 | 7 · Roadmap | P6 | F13–F14 | Review, edit and accept a plan derived from the report and time budget. Persist progress and require approval to regenerate. |
@@ -29,7 +29,7 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 | When | Resolve or verify | Failure to prevent |
 | --- | --- | --- |
 | P1–P2 | Document provider defaults, migration tooling, session validation, database permissions and private storage boundary. | Mistaking a recommendation for approval or allowing one student to access another's data. |
-| P3–P4 | Keep D18–D21 development defaults. Confirm permanent retention, approved knowledge scope, embedding model and dimensions before future processing. Test correction, re-indexing and deletion. | Stale evidence, surviving private chunks or untrusted instructions influencing tools. |
+| P3–P4 | D18–D25 cover retention, scope and local models. Reassess permanent retention and limits before production. Test correction, re-indexing and deletion. | Stale evidence, surviving private chunks or untrusted instructions influencing tools. |
 | P5–P6 | Define missing versus unverified and any optional score formula. Capture time budget and prerequisites. | Unsupported claims about ability, hiring odds or study time. |
 | P7 | Fix version identity, old-version policy, answer format, retry behavior and handling of insufficient evidence. Inspect every claim and authorization join. | Fabrication, unstable quiz keys, accidental grants and copied entitlements. |
 | P8–P10 | Validate rubrics, authorized tools, conversation scope and confirmation behavior. | Misleading feedback, data leakage or unapproved updates. |

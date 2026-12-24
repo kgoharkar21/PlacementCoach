@@ -1,0 +1,5 @@
+# Optional approved local CPU adapters. Install llama-cpp-python with the CPU wheel index in README.
+onnxruntime==1.25.1
+tokenizers==0.22.2
+numpy==2.4.4
+llama-cpp-python==0.3.18

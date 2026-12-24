@@ -1,7 +1,14 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, Field, SecretStr, ValidationError, field_validator
+from pydantic import (
+    AnyHttpUrl,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -26,6 +33,25 @@ class Settings(BaseSettings):
     resume_max_pages: int = Field(default=20, ge=1, le=100)
     resume_max_chars: int = Field(default=120000, ge=100, le=500000)
     resume_timeout_seconds: int = Field(default=10, ge=1, le=60)
+
+    rag_embedding_provider: Literal["disabled", "local"] = "disabled"
+    rag_embedding_model: str = Field(
+        default="all-MiniLM-L6-v2", min_length=1, max_length=120
+    )
+    rag_dimensions: int = Field(default=384, ge=1, le=16000)
+    rag_llm_provider: Literal["disabled", "local"] = "disabled"
+    rag_metric: Literal["cosine", "l2"] = "cosine"
+    rag_chunk_chars: int = Field(default=600, ge=32, le=5000)
+    rag_overlap: int = Field(default=80, ge=0, le=1000)
+    rag_top_k: int = Field(default=5, ge=1, le=20)
+    rag_threshold: float = Field(default=0.38, ge=0, le=1)
+    rag_context_tokens: int = Field(default=3000, ge=128, le=32000)
+
+    @model_validator(mode="after")
+    def validate_rag(self) -> "Settings":
+        if self.rag_overlap * 2 >= self.rag_chunk_chars:
+            raise ValueError("Overlap must be below half the chunk size")
+        return self
 
     @field_validator("resume_storage_dir", mode="before")
     @classmethod
@@ -78,5 +104,5 @@ def load_settings() -> Settings:
         return Settings()
     except (ValidationError, SettingsError):
         raise RuntimeError(
-            "Invalid backend configuration. Check database, origins, session and resume settings."
+            "Invalid backend configuration. Check database, origins, session, resume and RAG settings."
         ) from None

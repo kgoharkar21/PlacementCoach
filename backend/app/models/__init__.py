@@ -1,8 +1,10 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi_users_db_sqlalchemy import SQLAlchemyBaseUserTableUUID
 from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyBaseAccessTokenTable
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -97,6 +99,7 @@ class ResumeVersion(Base):
             ["resumes.id", "resumes.user_id"],
             ondelete="RESTRICT",
         ),
+        UniqueConstraint("id", "user_id", name="uq_version_owner"),
         UniqueConstraint("resume_id", "number", name="uq_resume_number"),
         CheckConstraint("number > 0 AND size_bytes > 0", name="positive_version_size"),
         CheckConstraint(
@@ -123,3 +126,78 @@ class ResumeVersion(Base):
     corrected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+IndexState = Literal["pending", "blocked", "indexing", "indexed", "failed"]
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["source_version_id", "user_id"],
+            ["resume_versions.id", "resume_versions.user_id"],
+        ),
+        UniqueConstraint("source_type", "source_version_id", name="uq_document_source"),
+        UniqueConstraint(
+            "id", "user_id", "dimensions", "embedding_model", name="uq_document_space"
+        ),
+        CheckConstraint(
+            "status IN ('pending','blocked','indexing','indexed','failed')",
+            name="document_state",
+        ),
+        CheckConstraint("dimensions BETWEEN 1 AND 16000", name="document_dimension"),
+        Index("ix_document_scope", "user_id", "status", "source_type"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    source_type: Mapped[str] = mapped_column(String(32))
+    source_version_id: Mapped[UUID]
+    content_hash: Mapped[str] = mapped_column(String(64))
+    ingestion_version: Mapped[str] = mapped_column(String(128))
+    embedding_model: Mapped[str] = mapped_column(String(200))
+    dimensions: Mapped[int]
+    status: Mapped[IndexState] = mapped_column(String(24))
+    chunk_count: Mapped[int] = mapped_column(default=0)
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempt: Mapped[UUID | None]
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["document_id", "user_id", "dimensions", "embedding_model"],
+            [
+                "documents.id",
+                "documents.user_id",
+                "documents.dimensions",
+                "documents.embedding_model",
+            ],
+        ),
+        UniqueConstraint("document_id", "chunk_index", name="uq_chunk_position"),
+        CheckConstraint("vector_dims(embedding)=dimensions", name="chunk_dimension"),
+        CheckConstraint(
+            "start_offset>=0 AND end_offset>start_offset AND chunk_index>=0",
+            name="chunk_offsets",
+        ),
+        Index("ix_chunk_scope", "user_id", "document_id"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    document_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    chunk_index: Mapped[int]
+    page_number: Mapped[int | None]
+    section: Mapped[str | None] = mapped_column(String(100))
+    start_offset: Mapped[int]
+    end_offset: Mapped[int]
+    content: Mapped[str]
+    content_hash: Mapped[str] = mapped_column(String(64))
+    embedding_model: Mapped[str] = mapped_column(String(200))
+    dimensions: Mapped[int]
+    embedding: Mapped[list[float]] = mapped_column(VECTOR())

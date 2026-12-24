@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1–3 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–4 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -64,7 +64,7 @@ The [router](../backend/app/api/routes/resumes.py) uses the existing session dep
 
 The [file service](../backend/app/services/resume_files.py) rejects unsafe names, unsupported extension or MIME, over-limit uploads and invalid PDF headers or EOF. It writes through the [private storage interface](../backend/app/storage/resumes.py) with exclusive random names and bounded chunks. The local adapter has no public mount. FastAPI releases the authentication connection before parsing. A semaphore admits two simultaneous uploads per process. A time-limited [pypdf subprocess](../backend/app/services/pdf_worker.py) reads a private file handle with strict parsing, selected 12 MiB decompression limits and [configurable limits](../README.md#environment-variables). It rejects encrypted, malformed and over-limit documents, catalog-level automatic actions, named scripts and embedded file trees. It produces ordered page text, including blank pages. Temporary upload resources close after reading. Failed uploads and failed database writes trigger file cleanup. A process crash between stores can leave an orphan. File and database transactions cannot commit atomically.
 
-The [deterministic extractor](../backend/app/services/resume_parser.py) uses explicit headings, contact patterns, labels and date ranges. [Pydantic schemas](../backend/app/schemas/resume.py) validate personal details, links, summary, skill categories, education, employment, projects, certifications and achievements. Missing values stay null or empty. Metadata includes the parser, normalized character and page counts, insufficient-text flag and exact matching page numbers by field path. Matches can be ambiguous. Always check the source. Page order, identifiers, ownership and untouched evidence are available for later ingestion. No chunks, embeddings or retrieval exist.
+The [deterministic extractor](../backend/app/services/resume_parser.py) uses explicit headings, contact patterns, labels and date ranges. [Pydantic schemas](../backend/app/schemas/resume.py) validate personal details, links, summary, skill categories, education, employment, projects, certifications and achievements. Missing values stay null or empty. Metadata includes the parser, normalized character and page counts, insufficient-text flag and exact matching page numbers by field path. Matches can be ambiguous. Always check the source. Page order, identifiers, ownership and untouched evidence feed the shared retrieval layer below after explicit confirmation.
 
 Fewer than 30 alphanumeric characters triggers a scan warning. Suggestions start in `needs_review`. The saved correction overrides the proposed fields for display. Confirmation of nonempty details sets `ready` only with sufficient text. Saving a draft clears confirmation. A field extractor failure persists `failed` with the source intact. PDF-level rejection creates no version. An original PDF preview is separate from any future generated export.
 
@@ -89,7 +89,7 @@ Browser → Next.js web app → FastAPI routers → services → repositories �
 
 Use a modular monolith. The worker runs backend modules and shares their authorization and persistence rules. The UI presents typed data, validates forms and polls progress. Routers validate requests and sessions. Services enforce permissions, business rules, grading, exports and writes. Repositories constrain queries by owner. Models have no unrestricted database or storage access.
 
-The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. FastAPI Users supplies local authentication. pgvector and private Supabase Storage remain proposals. LangGraph is requested for the tailoring task. No separate vector service is proposed.
+The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. FastAPI Users supplies local authentication. PostgreSQL with pgvector stores the evidence index. Private Supabase Storage remains a proposal. LangGraph is requested for the tailoring task. No separate vector service is proposed.
 
 ## Proposed repository layout
 
@@ -200,6 +200,37 @@ PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope
 
 The field descriptions include workflow needs beyond the sample columns. Proposed implementation uses a distinct row ID for each version, with uniqueness of version number within its lineage. Resolve the grouping key before migration (D06). Enforce same-owner links from reports, versions, applications and children. Never overwrite a source revision that a prior report needs without addressing retention.
 
+## Shared retrieval
+
+The [RAG package](../backend/app/rag/ingest.py) uses dependency injection for `EmbeddingProvider.embed_documents`, `embed_query` and `LLMProvider.generate_answer`. The [local adapters](../backend/app/rag/local.py) lazily load approved weights. Only the resume source exists. Profile and correction facts stay in relational storage. No new UI or third-party document store is involved.
+
+### Ingestion and lifecycle
+
+1. The owner confirms a readable version. Within the review transaction, register one document per source type and version UUID. Parent resume ID and version number come from the protected source join. Active status, both trash flags, owner and confirmation are checked on ingestion, search, citation reads and again after generation. Only the original extracted pages supply evidence. Reconfirming corrected fields never attributes edits to the PDF.
+2. FastAPI background tasks run after commit with independent database sessions. Two ingestion slots per process, a row lock, UUID attempt token and four-minute lease prevent concurrent duplicate work. The runner releases its connection during inference. A failed or expired attempt can be resubmitted. Local tasks do not survive process exit. Use backfill to recover pending work. No polling of library reads or distributed queue.
+3. Preserve page order and normalize whitespace with the existing parser utilities. Split on recognized source headings, prefer lines, sentences and words, then bound by 600 characters and MiniLM's 254 content WordPieces plus two special tokens. Up to 80 characters overlap within a section. Short spans can overlap less. These reversible defaults leave room for compact resume sections and dense technical terms. Offsets are zero-based and end-exclusive within the normalized page. Missing section or page metadata stays null. Identical text is kept at its first occurrence. Chunk IDs derive from the document UUID, page, offset and content hash.
+4. Batch up to 16 inputs, cap one job at 2048 chunks and 180 seconds, and reject malformed, non-finite, zero or wrong-size embeddings. Calls time out after 65 seconds. Only explicitly transient errors get one retry. Native inference may finish after the caller times out. MiniLM applies attention-mask mean pooling and unit normalization. Only a complete batch set replaces prior chunks in one transaction. Explicit re-indexing can replace superseded index rows. Trash never purges anything.
+5. [Migration 0004](../backend/migrations/versions/0004_rag_documents.py) adds a same-owner version FK, unique source registry, document and chunk scope indexes, ordered unique chunk positions and a composite document/owner/model/dimension FK. The column is unbounded `vector` with a `vector_dims` check, allowing staged migration between spaces. Indexed rows must match the configured provider, model revision, dimensions and ingestion version. Deploy a compatible adapter before changing dimensions. Backfill with `--reindex`. A fixed-dimension column or future approximate index would require a separate schema migration. Downgrade removes the index tables and additional version constraint, retaining the shared extension.
+
+### Retrieval and grounding
+
+The [SQL service](../backend/app/rag/retrieval.py) computes one query embedding. A materialized PostgreSQL CTE restricts ownership on all four tables, availability, index space, source and optional metadata before exact distance ordering and top-k. Cosine uses one minus distance. L2 uses one divided by one plus distance. Higher scores indicate closer vectors. They are neither probabilities nor proof. No approximate vector index is installed.
+
+The [context builder](../backend/app/rag/grounding.py) deduplicates hashes, skips suspicious instruction patterns and fits whole evidence spans into a conservative byte-based budget. The local adapter checks final token length. System instructions are separate from JSON-encoded data with escaped control delimiters. Qwen outputs a constrained JSON line selection or abstention. The response quotes that original line, avoiding generated claims and arbitrary links. Server checks require a retrieved chunk, exact source line, appropriate value shape for certain date, amount or contact questions, and a fresh authorized source read. Empty evidence or abstention yields an explicit insufficient-information answer. Unsupported citation IDs fail closed. These controls cannot establish semantic entailment or eliminate every injection risk.
+
+### Authenticated retrieval API
+
+The [router](../backend/app/api/routes/rag.py) uses the existing verified session, private no-store responses and mutation origin checks. All paths below are relative to `/api/v1/rag`. Requests cannot select an owner. A foreign status, chunk or ingestion ID returns 404. Foreign filters contribute no search results.
+
+| Operation | Contract |
+| --- | --- |
+| `POST /documents/backfill` | Register eligible sources and schedule pending work for this student. Return 202 with per-document status and cursor. Query parameters are `cursor`, `limit` (1–25) and explicit `reindex`. |
+| `POST /documents/{document_id}/ingest` | 202 and status location for scheduled work, 200 on compatible or in-progress repeats. Changes of model or ingestion configuration require `reindex=true`. |
+| `GET /documents/{document_id}/status` | Registry ID, version UUID, model, dimensions, count, index time and safe state or error. States include pending, blocked, indexing, indexed, failed and reindex_required. |
+| `POST /search` | Body contains `query` and optional `document_ids`, `source_type` (resume), `source_id`, `source_version`, `page_number`, `section`, `top_k` and `min_score`. Returns ranked hits, metric and insufficient-evidence flag. |
+| `POST /query` | Same scope, with the server score floor enforced. Returns extractive answer, insufficient-evidence flag and verified citations. Missing provider configuration gives 503. |
+| `GET /chunks/{chunk_id}` | Read a currently authorized cited chunk. Citations include document and chunk UUIDs, source type, parent ID, version UUID and number, page, section and chunk offsets. |
+
 ## Evidence and retrieval
 
 1. Validate ownership, MIME, signature, size and parsing limits before processing. Apply the malware policy where available. Keep the PDF private. Extract page text and locations, using OCR only for scans. Preserve raw extraction separately from normalized text and reviewed facts.
@@ -235,7 +266,7 @@ Proposed tailoring state includes user, source, JD and snapshot IDs, requirement
 
 ## Configuration and operation
 
-PDF §17 suggests the following possible configuration names. Supabase and model settings are unused in Phase 2. Active variables, including `API_INTERNAL_URL` and `SESSION_LIFETIME_SECONDS`, are in the [environment reference](../README.md#environment-variables).
+PDF §17 suggests the following possible configuration names. The local models do not require Supabase or hosted API keys. Active variables, including `API_INTERNAL_URL` and `SESSION_LIFETIME_SECONDS`, are in the [environment reference](../README.md#environment-variables).
 
 | Boundary | Configuration names |
 | --- | --- |

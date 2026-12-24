@@ -4,6 +4,28 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
+## Phase 4 decisions · 25 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D22 | The Phase 4 request explicitly selects PostgreSQL with [pgvector](https://github.com/pgvector/pgvector). Retain the existing PG17 cluster and use exact search over owner-filtered candidates. | The embedded Windows distribution lacks vector.control. Development uses a digest-pinned [community PG17 build](https://github.com/andreiramani/pgvector_pgsql_windows) of extension 1.0.0. Verify the distribution independently for production. No separate store, ANN index or paid database. |
+| D23 | The user approved downloads and local MiniLM-L6-v2 embeddings at 384 dimensions and Qwen2.5 1.5B for grounded answers. Use CPU ONNX and quantized GGUF inference. | Keep private text on the machine. Optional weights live under ignored `.local/models`. Require an explicit re-index after changing vector spaces. A model change needs adapter validation, fresh evaluation and approval. External APIs remain disabled. |
+| D24 | Use confirmed active resume versions and original page evidence only. Preserve D18 for both trash levels. Make answering extractive and validate quotes and accessible source IDs after inference. | Users can retrieve original claims that differ from corrections. This is evidence of what the PDF says, not verification of the underlying facts. Corrections, account facts and future source types are separate. |
+| D25 | Use durable registry status, bounded local background work and an owner-specific recovery command. Start with 600 characters, 80 overlap, tokenizer cap and 0.38 cosine floor. | The floor was calibrated on synthetic examples. Treat it as a local default. Retest for new data or metrics. No distributed job system or UI change. |
+
+### Provider comparison
+
+| Embedding option | Fit and trade-offs |
+| --- | --- |
+| [MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) · chosen | Apache 2.0. CPU capable, 384 dimensions, approximately 90 MB ONNX weights. Suits short semantic spans. Tokenization and pooling are local. No per-token fee. See the measured misses in [results](test-results.md#phase-4-results). |
+| [BGE-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | MIT, 384 dimensions. Small English retrieval alternative for local CPU inference. Would require its own preprocessing, threshold validation and re-embedding despite equal width. No per-token API fee. No local comparison run. |
+| [OpenAI text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small) | Hosted, [1536 dimensions by default](https://platform.openai.com/docs/guides/embeddings). Listed standard price $0.02 per million tokens at review. Simple API and no local inference hardware. Network availability, terms, data handling and billing apply. No quality measurement here. |
+
+| Answer option | Fit and trade-offs |
+| --- | --- |
+| [Qwen2.5 1.5B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) · chosen | Apache 2.0. Q4_K_M weights about 1.12 GB plus runtime and context memory. Local CPU with [llama-cpp-python](https://github.com/abetlen/llama-cpp-python), constrained JSON and backend source selection. No network dependency after setup. Latency and wheel compatibility depend on hardware. Small models can select merely related evidence. |
+| [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini) | Hosted structured outputs with standard listed input/output prices of $0.40/$1.60 per million tokens at review. Requires API credentials, network, quota management and approval to transmit evidence. Would still require the same citation checks. No hosted reliability or latency benchmark. |
+
 ## Phase 3 decisions · 24 December 2026
 
 | ID | Decision and source | Consequences |
@@ -48,7 +70,7 @@ The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The de
 | D01 | PDF §16 places JD matching before full RAG, and tailoring and quiz before learning. P4 precedes P5 and P6 precedes P7. P3 already requests ingestion preparation. | Preserve both sequences in the [roadmap](implementation-roadmap.md). For a named task follow its scope. For an unnumbered build confirm the order before the schedules diverge. A deterministic match can use relational facts before vector search. |
 | D02 | PDF §2 calls the Career Assistant a recommended baseline. §§1, 6.9, 15 (AC-17), 16 and 20 include it. P10 explicitly requests it and secure history, where §6.9 allows history. | Track assistant and private, inspectable history as P10 deliverables. Keep the Company Research Agent separate and deferred. |
 | D03 | PDF §§12.4 and 18.1 leave unlimited retakes provisional. P7 explicitly permits them. §13 requires rate limiting. | P7 settles the attempt count for that task. Allow unlimited retakes with feedback. Rate-limit submissions without a lifetime cap. Question reuse, randomization and cooldown are open. |
-| D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. D14 records Phase 2 identity approval. Vector provider selection remains open. |
+| D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. D14 records Phase 2 identity approval. D22–D23 record Phase 4 vector and local provider decisions. |
 | D05 | PDF §6.3 and §14.1 say a retrieval miss is unverified. §19 also describes missing as no supporting evidence. P5 gives three evidence levels while AC-04 requires four labels. | Preserve all four labels. Confirm the boundary before implementing classification. Proposed mapping below. |
 | D06 | PDF §9 models each tailored row as a version but also mentions uniqueness of (tailored_resume_id, version). §§6.6 and 11.3 refer to current version and retained old unlocks. §12.6 shows only an unlock lookup. | Pin every relationship to one immutable row. Confirm version grouping and whether historical downloads remain available. Preserve old associations. Always check a matching pass and unlock, even though the sample omits the explicit pass lookup. |
 | D07 | PDF §10 suggests a subset of operations, including a PDF example. §§3 and 11 show PDF and DOCX downloads. P3 and P9 also require replacement or deletion. | Plan both export formats behind the same gate. PDF-first refers to source uploads. Add missing operation contracts during the relevant task. See D18 for reversible deletion. |
@@ -71,7 +93,7 @@ Neither missing nor unverified establishes inability. The required extent of rev
 | --- | --- | --- |
 | Web and API | Next.js, React, TypeScript, Tailwind CSS and form validation. Python, FastAPI and Pydantic for typed contracts. One modular backend and worker. | Package versions, data-fetch pattern, ORM, migration runner, job runner and checkpoint strategy. |
 | Storage | Private Supabase Storage remains a candidate. Identity is resolved separately in D14. | Final storage provider, permanent retention and erasure. See D18–D19 for local behavior. |
-| Retrieval and models | PostgreSQL with pgvector keeps relational facts and vectors together. One adapter per model role. Use LangChain components only where useful. | LLM and embedding provider, budget, dimensions, chunk size, overlap, retrieval thresholds, evaluation data, approved reference library and provider data handling. |
+| Retrieval and models | See D22–D25 for local pgvector, embeddings and answers. | Production scale, broader evaluation, external knowledge scope and future providers. |
 | Resume and quiz | One ATS-friendly template and five single-answer multiple-choice questions with deterministic grading. | Layout, question format sign-off, insufficient material for five sound questions, retry details in D03 and D08. Free text needs a rubric, evaluation and appeal safeguards first. |
 | Inputs and privacy | Start with PDF source resumes and manually pasted JDs. Flag scans for replacement. Retain raw text privately alongside structured corrections. | Production limits, malware checks, OCR approval, optional JD file, source DOCX, profile history, retention and deletion across files, vectors, derived versions, evidence, conversations and backups. |
 | Planning and practice | Use stated availability. Text mock interviews first. Dashboard deadlines and manual application updates. | Time-budget collection, rubric calibration, exact status transitions, notification permissions and connected model settings. |
@@ -88,4 +110,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-24 | Prompt 0 captured PDF v1.0 and the prompt-specific differences above. No change to the source document or implementation. |
 | 2026-12-24 | Phase 1 implemented the local foundation under D09–D13. The original PDF remains unchanged. Phase 2 awaits explicit approval. |
 | 2026-12-24 | Phase 2 implemented the approved local identity provider, requested profile fields and initial authenticated dashboard. |
-| 2026-12-24 | Phase 3 adds private source management, deterministic extraction and reversible trash under D18–D21. Phase 4 requires explicit approval. |
+| 2026-12-24 | Phase 3 adds private source management, deterministic extraction and reversible trash under D18–D21. |
+| 2026-12-25 | The user authorized Phase 4, pgvector and local model downloads. D22–D25 resolve the retrieval provider question. Phase 5 awaits approval. |

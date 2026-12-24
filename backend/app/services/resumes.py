@@ -226,9 +226,7 @@ async def review_version(
             if review.confirm and not row.extraction["insufficient_text"]
             else "needs_review"
         )
-    result = Detail.model_validate(row)
-    await db.commit()
-    return result
+    return Detail.model_validate(row)
 
 
 async def change_trash(

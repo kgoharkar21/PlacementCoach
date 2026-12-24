@@ -1,5 +1,47 @@
 # CareerPilot AI test results
 
+## Phase 4 results
+
+**25 December 2026 · Windows x64 · Intel Core i5-1335U · PostgreSQL 17.12 · Python 3.12 · Chrome.** The pre-change baseline passed 34 backend tests in 21.66 s, 3 health browser tests in 6.4 s and 8 account and resume browser tests in 47.3 s. Final local verification passed **46/46 backend tests and 11/11 browser tests**. The live model evaluations below are separate from these counts.
+
+| Check | Observed result |
+| --- | --- |
+| `python -m pytest -q --tb=short` | 46 passed in 25.75 s including 12 new [RAG tests](../backend/tests/test_rag.py). Existing authentication, profile, resume, file safety and health checks passed. |
+| `npm.cmd test` and `python -m tests.browser` | Health 3/3 in 6.1 s. Account and resume 8/8 in 51.9 s including upload, protected preview, corrections, replacement and recovery. No new product UI. |
+| Database | Initial `CREATE EXTENSION vector` failed because the embedded server lacked vector.control. Verified the PG17 x64 community archive against its Git object and pinned digest. A disposable database accepted extension 1.0.0 and vector(384). `0004_rag_documents` is development head with no drift. Disposable upgrade, check, downgrade to 0001 and re-upgrade passed. Verified vector persistence and dimension guards in PostgreSQL. |
+| Tooling | Ruff lint and format passed for 56 files. `python -m mypy` passed for 16 application modules. Package consistency, ESLint, TypeScript no-emit and production build passed. Verified model checksums and six development API paths. |
+| Not run | Docker Compose and remote GitHub Actions. The Compose image now supplies pgvector. No remote or deployment verification. |
+
+### Retrieval and grounding evaluation
+
+The [offline harness](../backend/tests/rag_eval.py) uploads three generated two-page PDFs, confirms them and indexes six chunks in disposable PostgreSQL. It uses real local MiniLM-L6-v2, 384 dimensions, exact cosine ranking and Qwen2.5 1.5B Instruct Q4_K_M. Each answerable query has one expected source version, page and fact. See [metric definitions](testing-strategy.md#phase-4-retrieval-tests). A perfect single-hit result scores 0.5 at fixed precision@2 because the denominator is two.
+
+| Run | Precision@2 | Recall@2 | MRR | Expected fact with correct citation | Correct abstentions |
+| --- | --- | --- | --- | --- | --- |
+| Calibration at 0.42 | 0.333 | 0.667 | 0.667 | 4/6 | 3/3 |
+| Same calibration at 0.38 | 0.500 | 1.000 | 1.000 | 6/6 | 3/3 |
+| Additional queries at 0.38 after grounding fix | 0.333 | 0.667 | 0.667 | 2/3 | 2/2 |
+
+Correct calibration scores ranged from 0.3983 to 0.7361. The strongest incorrect candidate was 0.3395. A 0.38 development floor recovered university and sales-application evidence. These examples informed the threshold and are not independent accuracy estimates. On additional questions the system missed a PostgreSQL technology paraphrase. A graduation-year question retrieved an education line at about 0.70 without a year. Qwen initially returned that line, giving only 1/2 correct abstentions. A value-shape check now rejects such a response. The second split was reused after that fix. It is no longer an untouched test of grounding. Only one of its two missing-information searches was empty. All eight final citations matched retrieved source chunks.
+
+### Phase 4 performance observations
+
+Each column describes one local execution. Values in milliseconds are wall-clock observations. Loading time and concurrent machine activity can vary. No production speedup or capacity is inferred.
+
+| Workload | Calibration · 9 queries | Additional · 5 queries |
+| --- | --- | --- |
+| Cold embedding batch of six spans, including initialization | 472.02 ms | 1618.75 ms |
+| Mean of three warm batches of six spans | 20.42 ms | 106.77 ms |
+| Mean confirmation through indexing over three PDFs, excluding upload | 58.43 ms | 105.90 ms |
+| Mean search HTTP test-client latency including authentication | 27.40 ms | 43.80 ms |
+| Mean query latency including retrieval, first model load and abstentions | 2000.87 ms | 2633.39 ms |
+| SQL statements per search including session checks | 3 every time | 3 every time |
+| Generation calls and total prompt / completion tokens | 6 calls, 665 / 36 | 3 calls, 336 / 20 |
+
+MiniLM batches up to 16 spans and processes one query embedding per search. The successful duplicate-submission test performed one embedding call. Source text is reused. Model work runs outside the event loop and the database transaction. Exact ranking reads only authorized candidates. Six chunks do not justify an approximate index. Peak RAM, simultaneous user throughput, large-corpus latency, unattended worker recovery and real-world accuracy remain unmeasured.
+
+**Security and limitations.** Anonymous and foreign operations, stronger foreign nearest neighbors, SQL-like and forged metadata inputs, private citations, unsupported quotes, invented references, embedded instructions, source revocation during inference, both trash levels, stale models, invalid vector shapes, database constraints, duplicate ingestion, expired leases and redacted provider failures were tested. The first llama-cpp-python 0.3.38 wheel failed on this CPU. The pinned 0.3.18 CPU build passed. The generator returns at most one selected source line. Citation validation proves source membership, not factual truth or full relevance. No personal resume or paid model API was used in the evaluation.
+
 ## Phase 3 results
 
 **24–25 December 2026 · Windows x64 · Python 3.12.14 · PostgreSQL 17.12 · Node 24 · Chrome.** The pre-change regression run passed 26 backend tests in 10.08 s, three health browser tests in 7.1 s and five account browser tests in 26.8 s. The final run passed **34/34 backend tests and 11/11 browser tests**, including those earlier cases. The suites changed between runs. Their times are observations of different workloads.

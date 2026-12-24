@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from starlette.background import BackgroundTask
@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.identity import Session, Student, check_origin
 from app.models import ResumeVersion
+from app.rag.sources import source_pages
 from app.schemas.resume import (
     Detail,
     Library,
@@ -143,14 +144,30 @@ async def preview(
 
 @router.put(ITEM + "/extracted-data")
 async def review(
-    rid: UUID, vid: UUID, review: Review, db: Session, student: Student
+    rid: UUID,
+    vid: UUID,
+    review: Review,
+    db: Session,
+    student: Student,
+    request: Request,
+    tasks: BackgroundTasks,
 ) -> Detail:
-    return await service.review_version(db, student.id, rid, vid, review)
+    detail = await service.review_version(db, student.id, rid, vid, review)
+    if detail.status == "ready":
+        engine = request.app.state.indexer
+        _, fingerprint = source_pages([p.model_dump() for p in detail.pages])
+        row = await engine.register(db, student.id, vid, fingerprint)
+        if engine.needs_work(row):
+            tasks.add_task(engine.run, student.id, row.id)
+    await db.commit()
+    return detail
 
 
 @router.post(ITEM + "/retry")
 async def retry(rid: UUID, vid: UUID, db: Session, student: Student) -> Detail:
-    return await service.review_version(db, student.id, rid, vid, None)
+    detail = await service.review_version(db, student.id, rid, vid, None)
+    await db.commit()
+    return detail
 
 
 @router.delete("/{rid}", status_code=204)

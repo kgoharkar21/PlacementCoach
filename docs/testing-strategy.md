@@ -27,6 +27,15 @@ Use this plan with [AGENTS.md](../AGENTS.md), [requirements traceability](requir
 - Run the account browser runner against a fresh build. It provisions a separate temporary storage root. Verify library navigation and empty state, hold a real upload to observe progress, inspect the preview response, edit and reload, replace, trash, restore and check the original confirmation. Cover invalid uploads, save failures, narrow screens and anonymous URLs separately. Run both prior regression suites.
 - Measure only observed workloads. Review upper bounds, cleanup, transaction duration, deferred columns, list queries and PDF delivery. A passing synthetic suite does not measure extraction accuracy, production throughput or peak memory.
 
+## Phase 4 retrieval tests
+
+Use the [RAG tests](../backend/tests/test_rag.py) for routine CI. The suite injects deterministic embedding and answer doubles at the adapter boundary. It runs real migrations, authentication, synthetic PDF processing, pgvector persistence and exact SQL. A missing extension is a setup failure. Test mode disables configured local models unless explicitly injected. Never replace SQL with an in-memory ranking implementation.
+
+- Check normalized spans, offsets, short and repeated content, overlap, stable identifiers, dimensionality, context budgets and ranking metrics. Force provider failures and invalid outputs. Verify retry limits, duplicate submissions, expired leases, legacy version backfill and explicit model changes.
+- Give a different account the highest-scoring chunk and require top-1 to return the weaker authorized candidate. Test foreign status, ingestion, filters, citation IDs, nonexistent references, source revocation during inference, both trash levels, draft edits and restoration. Include SQL-like input and instructions embedded in documents.
+- Keep live evaluation separate. With optional weights installed, run `python -m tests.rag_eval` and `python -m tests.rag_eval --holdout` from `backend`. The [evaluation harness](../backend/tests/rag_eval.py) uses an isolated database and temporary files, with three synthetic two-page resumes. It records embedding and API durations, SQL counts and local generation tokens. No external service receives evidence.
+- Score each answerable query against one expected version, page and fact. Precision@2 uses two fixed slots per query, counting unfilled slots as misses. Recall@2 is the fraction returning the expected hit. MRR averages reciprocal first relevant rank with zero for misses. Separately check the returned answer text and citation, unsupported-query abstention and the number of empty searches. Do not tune the threshold on the second set. Log any behavioral changes prompted by its failures.
+
 ## Running and interpreting checks
 
 1. Follow the [setup guide](../README.md#first-time-setup). Use a development database and non-sensitive fixtures. Never stop a shared service or run destructive tests against production.
