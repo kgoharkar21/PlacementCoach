@@ -1,0 +1,180 @@
+# CareerPilot AI architecture
+
+**Design proposal · no application code yet.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+
+## Product and journey
+
+A student maintains one private career workspace. A reviewed resume and profile provide evidence for comparing a job description (JD), preparing a truthful application and deciding what to learn. The student can inspect the sources, correct errors and understand a tailored resume before downloading it.
+
+1. Register or sign in. Complete onboarding or return to the dashboard. Select a reviewed source PDF and paste a JD.
+2. Inspect the structured requirements and the evidence for each match. Turn gaps into a plan using the student's time budget.
+3. Generate and validate a version against those sources. Review the locked preview, take the five-question quiz and retry with explanations when needed. A passing result enables export of that version.
+4. Link a version to an application, track deadlines, practise interviews and feed weak areas back into learning. Ask the assistant about authorized records and approved reference material at any stage.
+
+## System boundaries
+
+```text
+Browser → Next.js web app → FastAPI routers → services → repositories → PostgreSQL + pgvector
+                │                 │             │
+                │                 │             ├─ file processing and private storage adapter
+                └─ auth provider ─┘             └─ tracked jobs → worker → workflows and shared RAG
+                                                                  └─ configured model adapters
+```
+
+Use a modular monolith. The worker runs backend modules and shares their authorization and persistence rules. The UI presents typed data, validates forms and polls progress. Routers validate requests and sessions. Services enforce permissions, business rules, grading, exports and writes. Repositories constrain queries by owner. Models have no unrestricted database or storage access.
+
+The proposed web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL is requested for the foundation. pgvector, Supabase Auth and private Supabase Storage are proposed defaults. LangGraph is requested for the tailoring task. No separate vector service is proposed.
+
+## Proposed repository layout
+
+Only the README, source PDF and review documents belong to the current baseline. The tree below describes future locations under the existing repository root.
+
+```text
+AGENTS.md
+README.md
+.gitignore
+docs/                         source PDF, requirements, decisions, architecture, roadmap
+frontend/
+  app/                        routes, layouts, protected navigation
+  components/                 accessible shared UI
+  features/
+    auth/  profile/  resumes/  jobs/  matching/
+    resume-tailor/  learning/  interviews/  applications/  career-chat/
+  lib/  types/                API client, validation and contracts
+  .env.example
+backend/
+  app/
+    main.py
+    core/                     config, logging, errors, session validation
+    api/  schemas/            routers, dependencies and typed DTOs
+    models/  repositories/    persistence and owner-scoped queries
+    services/                 domain rules, file processing, rendering and grading
+    storage/                  private object access
+    rag/  agents/  prompts/   retrieval, graphs and versioned instructions
+    workers/                  background tasks, retries and cleanup
+  migrations/  tests/
+  requirements.txt
+  .env.example
+infra/
+  docker-compose.yml
+```
+
+## Frontend pages
+
+Paths follow PDF §4.2 as suggestions. The experience must cover the behaviors regardless of final routing.
+
+| Suggested route | Student action and visible result |
+| --- | --- |
+| `/auth/sign-in`, `/auth/sign-up` | Register, validate inputs, sign in, retain session and sign out. Guard private routes. |
+| `/onboarding` | Fill missing contact, education, experience level, skills, goals and role details once. |
+| `/dashboard` | Review profile, resume status, active applications, upcoming deadlines, learning progress and recent agent activity. Navigate to each module. |
+| `/profile` | Edit education, degree, branch, graduation year, projects, experience, skills, interests, target roles, locations and goals. |
+| `/resumes`, `/resumes/upload` | View own originals and generated versions, names, dates and processing state. Upload, inspect, confirm, correct, replace or delete. |
+| `/jobs/new`, `/jobs/[id]/analysis` | Paste a JD with optional company, role, location and URL. Review extracted fields, evidence, gaps, qualifications and next steps. |
+| `/skill-roadmap/[id]` | Review priorities, weekly goals, activities, resources, effort, dates, completion criteria and progress. Edit or approve regeneration. |
+| `/resume-tailor/new` | Select one existing source and one analyzed JD. Track generation. |
+| `/resume-tailor/[id]/preview` | Inspect read-only content, changes, evidence, validation and reason for lock. No export while locked. |
+| `/resume-tailor/[id]/quiz`, `/resume-tailor/[id]/result` | Answer five questions with progress. Review score, explanations, retake and authorized export actions. |
+| `/interviews`, `/interviews/[id]`, `/interviews/[id]/feedback` | Choose role, JD, mode, topic and difficulty. Answer one question at a time and review evaluation, practice and history. |
+| `/applications`, `/applications/[id]` | Filter list and progress dashboard. Edit records, rounds, events, deadlines, linked version, next action and notes. |
+| `/career-assistant` | Inspect conversation history, document scope, citations and requests for confirmation. |
+| `/settings` | Manage account, privacy, data controls and connected model settings where supported. |
+
+Use consistent responsive components, spacing, typography and colors. Provide keyboard access, semantic forms, labels, contrast and visible empty, loading, progress, success and failure states. Mark modules in development until the backend exists. Never display a simulated successful operation.
+
+## Backend contract
+
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. All await implementation. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+
+| Group | Suggested operations | Responsibility |
+| --- | --- | --- |
+| Profile | `POST /profile`, `GET /profile` | Upsert or read the current student's profile and track changes. |
+| Library | `POST /resumes`, `GET /resumes`, `GET /resumes/{id}`, `PATCH /resumes/{id}` | Upload, list, view parsed fields and correct or confirm them. |
+| JD and matching | `POST /jobs`, `POST /jobs/{id}/analyze`, `GET /jobs/{id}/match` | Store inputs, run analysis and return saved evidence and gaps. |
+| Learning | `POST /learning-plans`, `GET /learning-plans`, `PATCH /learning-tasks/{id}` | Generate, list and update progress or dates. |
+| Tailoring | `POST /resume-tailors`, `GET /resume-tailors/{id}` | Start generation and retrieve status, validated preview and report. |
+| Quiz | `POST /resume-tailors/{id}/quiz`, `POST /resume-tailors/{id}/quiz/attempts` | Create or fetch the active quiz and submit answers for private grading. |
+| Export | `GET /resume-tailors/{id}/download?format=pdf` | Authorize the requested format for the exact version. Apply the same checks to DOCX. |
+| Interview | `POST /interviews`, `POST /interviews/{id}/answers`, `GET /interviews/{id}/feedback` | Start, persist the answer loop and return evaluation. |
+| Tracking | `POST /applications`, `GET /applications`, `PATCH /applications/{id}`, `POST /applications/{id}/events` | Create, filter by status/company/role/date, update and append events. |
+| Assistant | `POST /career-chat/messages` | Return grounded answers and source references. |
+| Progress | `GET /agent-runs/{id}` | Retrieve safe state, progress and error details. |
+
+**Contracts to define during implementation.** P1 needs a health check. Identity may use provider flows. The suggested list does not cover every operation. Specify dashboard aggregation, profile deletion and settings, private original viewing, source replacement and deletion, JD selection and correction, plan review and regeneration, version editing, history reads, application detail and deletion, assistant approvals and user data deletion as their modules are built.
+
+Use typed schemas, safe error codes and messages, pagination and idempotency keys for retryable submissions or creation. Return HTTP 202 and an owner-scoped run reference for long tasks. Use bounded retries and safe recovery. Keep storage paths, private answer keys, credentials and internal prompts out of API payloads.
+
+## Relational model
+
+PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope private rows by owner directly or through enforced parent relationships, timestamp changes and apply row-level security where supported. Use migrations. Types, indexes and snapshot representation remain open.
+
+| Entity | Relationships and state |
+| --- | --- |
+| `student_profiles` | User, education, skills, projects, experience, preferences, goals, target roles and update time. Pin a reproducible profile snapshot to each result. |
+| `resumes` | Many per user. Original filename, private object reference, parse state, original extracted text, page metadata, structured fields, review and corrections. |
+| `documents` | Registry with owner or approved access scope, source type and ID, private reference and ingestion state. |
+| `document_chunks` | Many per document. Inherit owner, text, embedding, page, section and metadata. |
+| `job_descriptions` | User, company, role, location, source URL, supplied text and reviewed extraction. |
+| `job_matches` | Many per source and JD. Pin the resume revision, profile snapshot, JD, result and evidence at analysis time. |
+| `skill_gaps` | Match, skill, classification, priority and evidence or reason. |
+| `learning_plans` | Match, owner, title, target date and status. Support successive reviewed plans. |
+| `learning_tasks` | Parent plan, ordered objectives, activity, effort, resources, criteria, due date, status and completion time. |
+| `tailored_resumes` | One immutable content version per row. Owner, source, JD, profile snapshot, version number, content, hash, generation time, validation report, private PDF/DOCX references and lifecycle state. |
+| `resume_evidence` | Map each claim path to supporting chunk IDs or source facts and validation status. Multiple references may support a claim. |
+| `resume_quizzes` | One active quiz per tailored version. Versioned questions, private key and active flag. |
+| `quiz_attempts` | User and exact quiz revision, answers, score, pass flag and submission time. Many attempts per quiz. |
+| `resume_unlocks` | Unique entitlement per user and immutable version referencing a matching passing attempt and unlock time. |
+| `interview_sessions` | User, JD, resume, role, mode, difficulty, topics, question plan and status. |
+| `interview_answers` | Session, question, response and structured evaluation. |
+| `applications` | User, company, role, optional JD, linked resume version, application date, deadline, status, notes and next action. |
+| `application_events` | Many per application. Timestamped status changes, rounds and activity notes. |
+| `conversations` | User, title and creation time. |
+| `messages` | Conversation, role, content, citations and timestamp. |
+| `agent_runs` | User, workflow, state, input/output references, error code, start and completion times. |
+
+The field descriptions include workflow needs beyond the sample columns. Proposed implementation uses a distinct row ID for each version, with uniqueness of version number within its lineage. Resolve the grouping key before migration (D06). Enforce same-owner links from reports, versions, applications and children. Never overwrite a source revision that a prior report needs without addressing retention.
+
+## Evidence and retrieval
+
+1. Validate ownership, MIME, signature, size and parsing limits before processing. Apply the malware policy where available. Keep the PDF private. Extract page text and locations, using OCR only for scans. Preserve raw extraction separately from normalized text and reviewed facts.
+2. Validate structured extraction for contacts, education, skills, projects, experience, certifications and achievements. Link fields to source spans where practical. Require student review and confirmation. On failure mark `parse_failed`, explain supported input and offer replacement or manual entry.
+3. Register documents. Clean repeated headers and footers where safe, split with overlap, attach owner, document, source type, page, section and chunk IDs. Embed and store in pgvector. Mark ready only after persistence. Keep the embedding dimension consistent and re-embed after model changes.
+4. Determine scope from the session and task **before** similarity ranking. Tailoring uses only the selected resume, reviewed profile or approved corrections as proof. A JD supplies requirements. Other tasks may use owned JDs, notes, learning resources and career documents or explicitly approved shared references. Read structured profile, match, plan and application facts through scoped services.
+5. Package relevant chunks with identifiers and source locations. Keep retrieved material separate from instructions. Validate every citation against accessible source content. Confidence is a signal only. Explain absent or conflicting evidence and request clarification. Use PostgreSQL records as the authority for account and transactional facts.
+
+## Workflows and control
+
+The Career Orchestrator selects a workflow and tracks its run. Begin with deterministic parsing and state transitions. Give each reasoning step a typed input, output, allowed tools and failure path. Validate outputs before display or storage. Use minimal IDs in checkpoints, reauthorize on resume and avoid copying private files into persistent graph state.
+
+| Flow | Data and control |
+| --- | --- |
+| Intake and matching | Resume Parser/Extractor → reviewed facts. JD Analyzer → structured responsibilities, technical criteria, required/preferred skills, experience, education and keywords. Resume Retriever → evidence. Job Match / Skill Gap → classification and recommendations per requirement. Return incomplete extraction for correction. |
+| Learning | Skill gaps + importance + prerequisites + stated time budget → Learning Planner → weekly plan and scheduled exercises or projects → student review → saved tasks and progress. Regenerate with approval. |
+| Tailoring | LangGraph coordinates JD Analyzer → Resume Retriever → Skill Matching → Resume Writer → Resume Validator. Use job-specific wording, order and ATS-friendly formatting only when faithful. Check every claim, changed date, number, stack and credential. Remove or request correction of unsupported material and revalidate before creating a previewable immutable version. |
+| Quiz | Quiz Generator consumes the final version, evidence map, JD and gap report. A deterministic service grades and authorizes. |
+| Interview | Interview Coach uses resume, profile, JD and approved resources → question plan → text answer loop → rubric evaluation and suggested practice. Store history. Let the student turn weaknesses into tasks. |
+| Application | Application Agent reads authorized records, dates and status history. Suggest priorities and follow-ups. The student decides on updates. |
+| Career chat | Career Assistant routes intent to personal retrieval, approved reference material or an allowed tool. Return citations, state uncertainty and keep private history inspectable. Confirm important modifications. |
+
+Proposed tailoring state includes user, source, JD and snapshot IDs, requirements, evidence items, draft, validation report, result ID, current step, run state and safe error code. Persist only needed checkpoints. Timeouts mark runs failed or interrupted. Retrying the same request must not create a duplicate version.
+
+## Quiz and download
+
+- Draft → validate → read-only preview → quiz pending. Generating and invalid drafts cannot be exported. Explain the lock. Browser preview cannot prevent manual copying or screenshots.
+- Ask exactly five unambiguous questions covering projects, actual technologies, JD alignment, gaps and ownership of rewritten claims or changes. The proposed single-answer format returns only question content, identifiers and options. Keep keys private.
+- Authenticate, resolve the owned version and active quiz revision and validate one valid answer per question. Reject incomplete, duplicate, foreign or stale submissions. Ignore client claims about score or pass status. Rate-limit and persist valid attempts. Return explanations. Allow unlimited retakes per P7.
+- On 0–3 correct, create no unlock. On 4–5, persist the passing attempt and idempotent unlock together. Keep the evidence chain from user to version to quiz to passing attempt. See [all six outcomes](requirements-traceability.md#quiz-matrix).
+- For every download verify session, ownership, requested version, matching pass, corresponding unlock, allowed format and existing private artifact. Stream or issue a short-lived signed URL only after checks. A quiz outage cannot grant access. Storage failure yields a safe retryable error without exposing a path or granting access.
+- Editing or regenerating creates a fresh immutable version, new validation and new quiz. Never transfer a grant or use a mutable “latest” reference to resolve a pass.
+
+## Configuration and operation
+
+PDF §17 suggests these names for blank examples. Provider-specific names depend on selection.
+
+| Boundary | Configuration names |
+| --- | --- |
+| Browser-visible | `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| Server database, identity and storage | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET_PRIVATE` |
+| Server model and operations | `LLM_API_KEY`, `EMBEDDING_MODEL`, `CHAT_MODEL`, `SECRET_KEY`, `CORS_ORIGINS`, `LOG_LEVEL` |
+
+Keep privileged credentials in server environment or a secret manager. Use Docker for reproducibility, HTTPS, health checks, migrations, backups, error monitoring and redacted logs keyed by run IDs. Apply per-user limits, model token budgets, retrieval limits and timeouts. Define deletion for originals, parsed fields, embeddings, versions, evidence and exports before enabling destructive operations. See [deployment gates](implementation-roadmap.md#release-verification).

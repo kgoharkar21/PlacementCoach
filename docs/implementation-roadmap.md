@@ -1,0 +1,47 @@
+# Implementation roadmap
+
+[PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
+
+**Current milestone — Prompt 0, documentation only.** The starting repository had Git metadata, a README and the source PDF. No application phase has started. Prompt 0 and PDF phase 0 are different milestones.
+
+## Sequence and dependencies
+
+The PDF recommends a first end-to-end path through sign-in, one uploaded resume, one pasted JD and a basic evidence-backed report. Start with deterministic steps. Add orchestration when the transitions, authorization checks and failure cases are understood. Each phase below includes the relevant UI, backend, persistence, permissions, error handling and tests.
+
+| PDF phase | Pack task | Requirements | Exit evidence |
+| --- | --- | --- | --- |
+| 0 · Foundation | P1 | F01, S02, S05 | Inspect existing work. Document stack choices. Set up frontend, backend, environment examples, scripts, ignores, local DB with Compose, migrations, lint and basic CI. Show both startup commands, working landing page, UI-to-API health request and a real PostgreSQL connection. No AI implementation. |
+| 1 · Identity | P2 | F02–F04, S01, S04 | Registration, session, onboarding, dashboard, profile edits and logout work on desktop and mobile. Unauthenticated and second-user checks fail safely. |
+| 2 · Resume library | P3 | F05–F08 | Upload privately, extract, review, correct, confirm and retrieve an owned resume. Verify multi-source handling and failures. Resolve retention before replacement/deletion. Prepare ingestion with owner and evidence metadata. |
+| 3 · JD and match | P5 | F10–F12 | Save a pasted JD, correct extraction and compare against reviewed facts. Show all requirements with supporting evidence or reasons, priority gaps and next steps. |
+| 4 · Shared retrieval | P4, P3 overlap | F08–F09, S03–S05 | Persist vectors, filter before search, validate references and evaluate retrieval quality. Prove isolation, including malicious document text. Integrate retrieval into matching. |
+| 5 · Tailoring | P7, first part | F15–F18 | Run the scoped LangGraph workflow. Validate every claim and create a version with traceable facts. Show a private locked preview. Deny all exports before a pass. |
+| 6 · Quiz gate | P7, second part | F19–F21 | Validate five questions and server-only grading. Exercise all six scores, unlimited retries, direct downloads, forged state, old attempts and regeneration. Grant access only to the matching owner and version. |
+| 7 · Roadmap | P6 | F13–F14 | Review, edit and accept a plan derived from the report and time budget. Persist progress and require approval to regenerate. |
+| 8 · Interview | P8 | F22–F23 | Complete a text session and inspect saved answers, rubric-based feedback, improvement over attempts and proposed learning tasks. |
+| 9 · Applications and assistant | P9, P10 | F24–F27 | Track applications, filters and events. Review suggestions without external action. Verify grounded chat, private history, citations, missing-evidence handling and confirmations. |
+| 10 · Production readiness | P11 | F01–F27, S01–S07 | Integrate and test every module on staging. Review security, operational readiness, documentation, unresolved issues and all acceptance results. |
+
+**Sequencing difference (D01).** The table retains the PDF order. The pack builds shared RAG before matching and learning before tailoring. Both require reviewed input before generation, a match before a gap-based plan and a validated version before its quiz. If following individually requested prompts, P3 prepares ingestion, P4 verifies the shared pipeline, P5 consumes it, P6 builds learning and P7 covers both tailoring and the gate. An unnumbered build still needs an order decision before the first divergence.
+
+## Decision points and risks
+
+| When | Resolve or verify | Failure to prevent |
+| --- | --- | --- |
+| P1–P2 | Document provider defaults, migration tooling, session validation, database permissions and private storage boundary. | Mistaking a recommendation for approval or allowing one student to access another's data. |
+| P3–P4 | Set upload and parser limits, retention, approved knowledge scope, embedding model and dimensions. Test correction, re-indexing and deletion. | Stale evidence, surviving private chunks or untrusted instructions influencing tools. |
+| P5–P6 | Define missing versus unverified and any optional score formula. Capture time budget and prerequisites. | Unsupported claims about ability, hiring odds or study time. |
+| P7 | Fix version identity, old-version policy, answer format, retry behavior and handling of insufficient evidence. Inspect every claim and authorization join. | Fabrication, unstable quiz keys, accidental grants and copied entitlements. |
+| P8–P10 | Validate rubrics, authorized tools, conversation scope and confirmation behavior. | Misleading feedback, data leakage or unapproved updates. |
+| P11 | Check deployment limits, backup recovery, rate and token budgets, redaction and user deletion. | Production data loss, uncontrolled cost or exposure of personal information. |
+
+## Release verification
+
+1. **Unit and quality tests.** Cover normalization, extraction schemas, skill labels, claim validation and scoring. Evaluate representative documents, citation support, quiz correctness and feedback with recorded datasets, methods and observed limitations.
+2. **API and integration.** Exercise auth, ownership, upload, analysis, task updates, quiz, download and application events. Use actual database migrations, storage, ingestion, vector filtering and graph state transitions. Test retries and recovery.
+3. **Security and failure cases.** Use two independent users and an anonymous client. Check guessed URLs, foreign IDs, secrets, answer keys, forged scores, stale unlocks, injection, malformed files, timeouts, missing evidence, unavailable grading and storage failures. Review least privilege and sensitive logging.
+4. **End to end.** Sign in → review upload → paste JD → match → tailor → preview → fail quiz → deny direct download → retake → pass → download → regenerate → verify locked again. Include plan, interview, tracker and assistant flows. Verify mobile and keyboard operation.
+5. **Staging.** Build Docker environments, configure protected credentials and allowed origins, exercise production migrations, private storage, backup and restore, deploy web/API/worker, verify HTTPS, health, logs and error monitoring. Record deployment and recovery steps.
+6. **Handoff.** Require passing AC-01 through AC-18 and relevant security and regression tests before production. Update the README, environment reference, deployment guide and traceability. Report file changes, commands, test outcomes, known issues and unfinished items. Do not substitute fake responses for working integrations.
+
+The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. There are no runtime results at Prompt 0.
