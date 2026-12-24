@@ -1,0 +1,48 @@
+# CareerPilot AI testing strategy
+
+Use this plan with [AGENTS.md](../AGENTS.md), [requirements traceability](requirements-traceability.md) and the [roadmap](implementation-roadmap.md). The [test record](test-results.md) lists executed checks. Future coverage in this plan does not authorize work on another phase.
+
+## Testing architecture
+
+| Layer | Tools and location | What to verify |
+| --- | --- | --- |
+| Python logic and contracts | pytest, Pydantic and [backend tests](../backend/tests/test_foundation.py) | Validate settings, schema boundaries and deterministic rules. Include invalid inputs and failure behavior. |
+| HTTP API | FastAPI TestClient with HTTPX2, pytest | Exercise the app factory and lifespan. Check responses, headers, CORS, OpenAPI, allowed methods, validation and sanitized errors. |
+| Persistence | PostgreSQL, SQLAlchemy, psycopg and [Alembic](../backend/migrations/env.py) | Run queries against a real development database. Check upgrades, revision and schema drift. Test schema changes and recovery in an isolated database. |
+| Browser integration | [Playwright configuration](../frontend/playwright.config.ts) and [browser suite](../frontend/tests/health.spec.ts) | Exercise Next.js through the browser to FastAPI and PostgreSQL. Check displayed values against the response, loading, failure, retry and mobile layout. Review screenshots for overlap. |
+| Code quality | Ruff, ESLint, TypeScript and Next.js | Check Python lint and formatting, frontend lint, types and the production build. Review dependency compatibility and any warnings. |
+| Operations | [Compose](../infra/docker-compose.yml) and [GitHub Actions](../.github/workflows/foundation.yml) | Verify the stack in a clean environment and retain the workflow result. Record configuration and execution separately. |
+
+## Running and interpreting checks
+
+1. Follow the [setup guide](../README.md#first-time-setup). Use a development database and non-sensitive fixtures. Never stop a shared service or run destructive tests against production.
+2. Run the [verification commands](../README.md#verification-and-migrations). Keep PostgreSQL running for backend tests. TestClient starts the ASGI application in process. For browser tests, start FastAPI separately. Playwright starts Next.js or reuses an existing local dev server.
+3. Verify the health body as well as the HTTP status. An API can return HTTP 200 while PostgreSQL is unavailable. Interrupt a browser request to test failure handling, then restore access and verify a real successful response. Never substitute a fabricated success response.
+4. For a database outage drill, stop only the isolated test cluster, observe the API and UI, restore the cluster even on failure and recheck connectivity. Keep this manual result separate from automated test totals.
+5. Record the environment, commands, counts, observed failures, fixes, final outcomes and remaining gaps in [test results](test-results.md). Update affected requirement IDs. A skipped, blocked or unexecuted check stays unverified.
+
+## Phase coverage
+
+Phase numbers follow the implementation prompts. The PDF uses a different sequence, mapped in the [roadmap](implementation-roadmap.md#sequence-and-dependencies). Only P1 has execution evidence.
+
+| Phase | Requirements | Minimum checks for that phase |
+| --- | --- | --- |
+| P1 · Foundation | F01, S01, S02, S05 | Verify configuration, startup, live status, DB loss and recovery, migrations, CORS, safe errors, responsive UI, browser retry, lint and build. Track Compose and CI separately. |
+| P2 · Identity | F02–F04 | Test registration, login, logout, session expiry, onboarding, profile persistence, dashboard navigation and denial of anonymous and cross-user access. |
+| P3 · Resume library | F05–F08 | Test valid, malformed, oversized and scanned PDFs, evidence locations, corrections, private retrieval, replacement and agreed deletion behavior. |
+| P4 · Retrieval | F08–F09 | Check ingestion, embeddings, scope before ranking, relevant and irrelevant results, missing evidence, invalid citations, malicious document instructions and isolation. |
+| P5 · Matching | F10–F12 | Verify JD extraction, all four evidence labels, ambiguous and missing facts, saved input versions and any documented scoring formula. |
+| P6 · Learning | F13–F14 | Verify time constraints, plan review, task edits, ordering, completion, persistence and confirmation before regeneration. |
+| P7 · Tailoring and quiz | F15–F21 | Reject fabricated claims and leaked keys. Test exactly five questions, every score in the [quiz matrix](requirements-traceability.md#quiz-matrix), retries, tampering, direct export requests, foreign IDs and version isolation after edits or regeneration. |
+| P8 · Interviews | F22–F23 | Test question grounding, saved answers, rubric feedback, uncertainty, history and isolation. |
+| P9 · Applications | F24–F25 | Verify owner-scoped CRUD, filters, deadlines, event history, linked versions and user control over suggested actions. |
+| P10 · Assistant | F26–F27 | Check scoped conversations, supported citations, conflicting evidence, restricted tools and confirmation before important changes. |
+| P11 · Integration and release | F01–F27, S01–S07 | Run the full regression and security suites, [AC-01 through AC-18](requirements-traceability.md#acceptance-index), primary user journey, staging migrations, recovery, deployment and operational checks. |
+
+## Cross-phase review
+
+- For protected flows, use an anonymous client and two independent users. Test direct API access and linked records as well as visible controls.
+- For AI workflows, use reviewed examples with known evidence. Record dataset scope, model and prompt versions, evaluation method, failure cases and limitations. Check unsupported claims and injection resistance.
+- For UI changes, inspect keyboard access, accessible names, contrast and responsive layouts alongside browser assertions.
+- For performance changes, identify the relevant workload and metric, record comparable before and after measurements, and repeat correctness checks. Keep tool durations, configuration limits and user-facing measurements separate.
+- Fix regressions and rerun affected checks. Mark a product feature verified only when the UI, backend, persistence, authorization, failure behavior and relevant tests have all been exercised.

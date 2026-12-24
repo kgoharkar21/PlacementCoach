@@ -21,7 +21,7 @@ These instructions apply across this repository. CareerPilot AI is a private car
 
 ## Permanent testing and code quality requirements
 
-- Follow the [testing strategy](docs/testing-strategy.md) for every phase. Identify affected requirements and test both successful and failed operations. Reproduce a bug with a regression test where practical. Preserve existing coverage and fix the cause of failures rather than weakening assertions.
+- Follow the [testing strategy](docs/testing-strategy.md) for every phase. Identify affected requirements and test both successful and failed operations. Reproduce a bug with a regression test where practical. Preserve existing coverage, keep assertions meaningful and fix the cause of failures.
 - Keep code modular, typed and readable. Review input and output validation, resource cleanup, error handling, accessibility and dependency changes. Keep credentials and private data out of fixtures, snapshots, logs and reports.
 - For Python changes, run Ruff lint and format checks and relevant pytest tests. For frontend changes, run ESLint, the production build with TypeScript checks and relevant Playwright tests. For schema changes, verify Alembic against a disposable PostgreSQL database. Verify cross-layer changes against real services.
 - For documentation-only work, check links, examples, requirement IDs, test counts and status consistency. Keep prior execution evidence separate from checks performed during the review.
