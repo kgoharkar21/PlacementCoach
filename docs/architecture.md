@@ -1,10 +1,10 @@
 # CareerPilot AI architecture
 
-**Phase 1 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1 and 2 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
-The only web route for this phase is `/`. The Next.js App Router serves the development status page. A client component calls the configured FastAPI origin directly on mount and manual refresh. The client aborts after eight seconds, checks the response shape and distinguishes a database outage from an unreachable API. It displays the time of the last completed check.
+The Phase 1 public health page remains at `/`. The Next.js App Router serves the development status page. A client component calls the configured FastAPI origin directly on mount and manual refresh. The client aborts after eight seconds, checks the response shape and distinguishes a database outage from an unreachable API. It displays the time of the last completed check.
 
 ```text
 Next.js on 127.0.0.1:3000
@@ -16,7 +16,30 @@ Next.js on 127.0.0.1:3000
 
 The public health route returns HTTP 200 with `backend=running` and `database=connected` or `database=unavailable`. Responses disable caching. The FastAPI factory loads validated settings, limits CORS to configured origins, registers safe JSON errors and exposes `/docs`, `/redoc` and `/openapi.json`. The application lifespan creates and disposes the engine. Connections are checked on checkout and released after the query. Pool wait, connect and statement timeouts are bounded.
 
-Alembic shares database settings and the declarative metadata registry. Revision `0001_foundation` leaves only `alembic_version`. There are no product models, worker, provider integration or private routes yet. [Local setup](../README.md) documents the active environment variables and [the file inventory](requirements-traceability.md#phase-1-files) identifies the implemented modules. The remaining sections describe the target product.
+Alembic shares the configured PostgreSQL database and declarative registry. The original `0001_foundation` revision created only the `alembic_version` tracking table. See [local setup](../README.md) for current startup commands.
+
+## Student accounts and profiles
+
+**Implemented in Phase 2.** The approved provider is FastAPI Users. Credentials stay within the local Next.js and FastAPI system. The provider manager validates passwords using its own password helper. The application never implements password hashing. The login identifier is the account's canonical lowercase email. The profile always reads that address from the authenticated identity. Mailbox ownership verification is not configured.
+
+| FastAPI operation | Contract |
+| --- | --- |
+| `POST /api/v1/auth/register` | Accept full_name, email, password and confirm_password. Enforce matching 12–128 character passwords. Atomically create one identity and one profile. Return 201, 409 for conflicts or 422 for invalid input. |
+| `POST /api/v1/auth/login` | Authenticate email and password. Return 204 with a session cookie and a first-login header when applicable. Invalid credentials return 401. |
+| `POST /api/v1/auth/logout` | Require the active session, destroy the provider token and expire the cookie. Return 204. |
+| `GET /api/v1/profile/me` | Resolve the authenticated owner, load their profile and return the identity email, timestamps and completion. |
+| `PUT /api/v1/profile/me` | Validate the supplied subset, update only the authenticated owner's row and return the saved profile. Omitted values remain unchanged. Explicit null clears optional scalars and an empty array clears a list. Blank names, unsupported fields, user IDs and email overrides are rejected. |
+| `GET /api/v1/profile/completion` | Return completed field count, total and integer percent. The dashboard uses the equivalent value already in the profile response. |
+
+**Request path.** The browser posts account changes and profile edits through a Next.js handler that permits only the four write operations. FastAPI requires an allowed Origin and `X-CareerPilot: 1` on these mutations, with explicit CORS settings. Server-rendered pages request the profile directly from FastAPI, forwarding only the session cookie. Responses are private and uncached. Invalid, expired, deleted and inactive identities fail authentication. A missing profile produces a safe 404. No route accepts an owner selector.
+
+**Session lifecycle.** The provider issues an opaque random token in `__Host-careerpilot` with Secure, HttpOnly, SameSite=Lax and path `/`. Only its SHA-256 digest is persisted. FastAPI Users checks the database session age and associated active identity on each protected request. No JWT issuer, audience or signature is involved. Expiration uses a fixed lifetime (default one day). The server supplies the expiry time to the UI to redirect an idle page. Logout revokes the current token and notifies other tabs. Independent sessions remain separate.
+
+**Migration and ownership.** [Revision 0002](../backend/migrations/versions/0002_student_accounts.py) creates UUID-keyed `auth_users` with the provider password hash, status flags, unique lowercase email index and last login. `auth_sessions` has a digest primary key plus owner and creation-time indexes. `student_profiles.user_id` is both primary key and owner foreign key. Both child tables cascade on identity deletion. The profile holds name, optional phone, college, degree, branch, graduation year, four PostgreSQL text arrays and creation/update timestamps. Access is enforced in FastAPI and owner-filtered SQL. Database row-level security remains pending.
+
+**Completion.** Name, identity email, college, degree, branch, graduation year, skills, interests, target roles and locations have equal weight. Each nonempty field contributes 10 percentage points. Phone is excluded. Completion does not gate access. The UI accepts comma-separated lists and submits changed fields. First login opens optional profile setup. Subsequent logins open the dashboard.
+
+The remaining sections describe the broader product design. Only the public foundation and account operations above are active.
 
 ## Product and journey
 
@@ -39,7 +62,7 @@ Browser → Next.js web app → FastAPI routers → services → repositories �
 
 Use a modular monolith. The worker runs backend modules and shares their authorization and persistence rules. The UI presents typed data, validates forms and polls progress. Routers validate requests and sessions. Services enforce permissions, business rules, grading, exports and writes. Repositories constrain queries by owner. Models have no unrestricted database or storage access.
 
-The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. pgvector, Supabase Auth and private Supabase Storage are proposed defaults. LangGraph is requested for the tailoring task. No separate vector service is proposed.
+The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. FastAPI Users supplies local authentication. pgvector and private Supabase Storage remain proposals. LangGraph is requested for the tailoring task. No separate vector service is proposed.
 
 ## Proposed repository layout
 
@@ -81,8 +104,8 @@ Paths follow PDF §4.2 as suggestions. The experience must cover the behaviors r
 
 | Suggested route | Student action and visible result |
 | --- | --- |
-| `/auth/sign-in`, `/auth/sign-up` | Register, validate inputs, sign in, retain session and sign out. Guard private routes. |
-| `/onboarding` | Fill missing contact, education, experience level, skills, goals and role details once. |
+| `/auth/sign-in`, `/auth/sign-up` | The PDF suggested these paths. Phase 2 uses `/login` and `/register` for validation, session handling and logout. |
+| `/onboarding` | Phase 2 uses `/profile?welcome=1` for optional first-login setup. |
 | `/dashboard` | Review profile, resume status, active applications, upcoming deadlines, learning progress and recent agent activity. Navigate to each module. |
 | `/profile` | Edit education, degree, branch, graduation year, projects, experience, skills, interests, target roles, locations and goals. |
 | `/resumes`, `/resumes/upload` | View own originals and generated versions, names, dates and processing state. Upload, inspect, confirm, correct, replace or delete. |
@@ -100,7 +123,7 @@ Use consistent responsive components, spacing, typography and colors. Provide ke
 
 ## Backend contract
 
-The 26 proposed operations from PDF §10 are relative to `/api/v1`. All await implementation. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account API above supersedes the suggested profile routes. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
 
 | Group | Suggested operations | Responsibility |
 | --- | --- | --- |
@@ -116,7 +139,7 @@ The 26 proposed operations from PDF §10 are relative to `/api/v1`. All await im
 | Assistant | `POST /career-chat/messages` | Return grounded answers and source references. |
 | Progress | `GET /agent-runs/{id}` | Retrieve safe state, progress and error details. |
 
-**Contracts to define during implementation.** Identity may use provider flows. The suggested list does not cover every operation. Specify dashboard aggregation, profile deletion and settings, private original viewing, source replacement and deletion, JD selection and correction, plan review and regeneration, version editing, history reads, application detail and deletion, assistant approvals and user data deletion as their modules are built.
+**Contracts to define during implementation.** The suggested list does not cover every operation. Specify dashboard aggregation, profile deletion and settings, private original viewing, source replacement and deletion, JD selection and correction, plan review and regeneration, version editing, history reads, application detail and deletion, assistant approvals and user data deletion as their modules are built.
 
 Use typed schemas, safe error codes and messages, pagination and idempotency keys for retryable submissions or creation. Return HTTP 202 and an owner-scoped run reference for long tasks. Use bounded retries and safe recovery. Keep storage paths, private answer keys, credentials and internal prompts out of API payloads.
 
@@ -185,7 +208,7 @@ Proposed tailoring state includes user, source, JD and snapshot IDs, requirement
 
 ## Configuration and operation
 
-PDF §17 suggests these names for blank examples. Provider-specific names depend on selection.
+PDF §17 suggests the following possible configuration names. Supabase and model settings are unused in Phase 2. Active variables, including `API_INTERNAL_URL` and `SESSION_LIFETIME_SECONDS`, are in the [environment reference](../README.md#environment-variables).
 
 | Boundary | Configuration names |
 | --- | --- |

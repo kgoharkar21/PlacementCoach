@@ -2,7 +2,7 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 1 foundation (P1, PDF phase 0).** The local dashboard, API and PostgreSQL connection are verified. See [Phase 1 results](requirements-traceability.md#phase-1-verification) for tooling and remaining checks. The next phase requires explicit user approval.
+**Current milestone — Phase 2 identity, profile and dashboard (P2, PDF phase 1).** The local foundation and account workflows are verified. See [Phase 2 results](test-results.md#phase-2-results) and [remaining requirements](requirements-traceability.md). Phase 3 has not started and requires explicit user approval.
 
 ## Sequence and dependencies
 

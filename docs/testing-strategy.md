@@ -13,6 +13,13 @@ Use this plan with [AGENTS.md](../AGENTS.md), [requirements traceability](requir
 | Code quality | Ruff, ESLint, TypeScript and Next.js | Check Python lint and formatting, frontend lint, types and the production build. Review dependency compatibility and any warnings. |
 | Operations | [Compose](../infra/docker-compose.yml) and [GitHub Actions](../.github/workflows/foundation.yml) | Verify the stack in a clean environment and retain the workflow result. Record configuration and execution separately. |
 
+## Phase 2 account tests
+
+- [API and security tests](../backend/tests/test_accounts.py) run with pytest and a genuine FastAPI Users provider. The [database fixture](../backend/tests/database.py) creates a randomized PostgreSQL database on loopback, upgrades, checks drift, downgrades and upgrades again. It removes only the test database it created. Use a development role with database creation privileges.
+- [Browser tests](../frontend/account-tests/accounts.spec.ts) use the production build and isolated services on ports 3100 and 8100. After `npm run build` in `frontend`, run `python -m tests.browser` in `backend` with the virtual environment activated. Set `BROWSER_CHANNEL=chrome` to use installed Chrome or install Playwright Chromium. The [runner](../backend/tests/browser.py) sets a 12-second session lifetime for this suite only.
+- Check rejected registration values, case-insensitive duplicates, failed authentication, cookie flags, replay, tampering, server expiry, cross-user requests, forbidden owner fields, missing credentials, deleted identities and CSRF denials. Exercise a protected page in two tabs and confirm both lose access on sign-out.
+- Use generated credentials and synthetic profile details. Keep secrets out of screenshots and reports. Run the separate Phase 1 suite with `npm test` and the normal development services. Check workflow execution independently of local runs.
+
 ## Running and interpreting checks
 
 1. Follow the [setup guide](../README.md#first-time-setup). Use a development database and non-sensitive fixtures. Never stop a shared service or run destructive tests against production.
@@ -23,7 +30,7 @@ Use this plan with [AGENTS.md](../AGENTS.md), [requirements traceability](requir
 
 ## Phase coverage
 
-Phase numbers follow the implementation prompts. The PDF uses a different sequence, mapped in the [roadmap](implementation-roadmap.md#sequence-and-dependencies). Only P1 has execution evidence.
+Phase numbers follow the implementation prompts. The PDF uses a different sequence, mapped in the [roadmap](implementation-roadmap.md#sequence-and-dependencies). P1 and P2 have local execution evidence.
 
 | Phase | Requirements | Minimum checks for that phase |
 | --- | --- | --- |

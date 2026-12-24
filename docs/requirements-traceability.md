@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Phase 1 foundation.** F01 is locally verified. Compose and hosted CI are configured and awaiting execution. Only the foundation portions of S01, S02 and S05 have been exercised. F02–F27 remain unbuilt. The product acceptance and quiz matrices remain future test targets.
+**Phase 2 local verification.** F01 and F02 passed locally. F03 and F04 cover the requested Phase 2 subset and have additional product requirements pending. F05–F27 remain unbuilt. [Phase 2 evidence](test-results.md#phase-2-results) covers the new implementation and Phase 1 regressions. Compose and remote GitHub Actions remain untested.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -11,9 +11,9 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | ID | Source | Scope | Required behavior and verification | Status |
 | --- | --- | --- | --- | --- |
 | F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Verified locally · Compose and CI unrun |
-| F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Unbuilt |
-| F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Unbuilt |
-| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Unbuilt |
+| F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Verified locally · FastAPI Users |
+| F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Phase 2 fields verified · projects, experience, career goals and future report snapshots pending |
+| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard verified · eight upcoming modules, activity and settings pending |
 | F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Unbuilt |
 | F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Unbuilt |
 | F07 | §§9.2, 13 · P3 | Pack + Open | Replace or delete a source. Define retention first. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Unbuilt |
@@ -42,13 +42,63 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 
 | ID | Source | Verification target | Status |
 | --- | --- | --- | --- |
-| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · status page only |
-| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · API and migration infrastructure |
+| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · health and responsive account pages |
+| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · API, account ownership and migrations verified |
 | S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Unbuilt |
-| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Unbuilt |
-| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · configuration and safe health errors |
-| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · local foundation tests only |
+| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · profile isolation tested, RLS and future resources pending |
+| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · configuration, private cookies, CSRF controls and safe errors |
+| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · foundation and account suites passed locally |
 | S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 2 verification
+
+The [account test record](test-results.md#phase-2-results) covers the migration, registration, session expiry, server-side logout, two-tab behavior, profile persistence, owner isolation, optional onboarding and dashboard. API paths and field rules are in [architecture](architecture.md#student-accounts-and-profiles).
+
+## Phase 2 files
+
+The implementation and test inventory follows. Updated documentation includes `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/implementation-roadmap.md`, `docs/requirements-traceability.md`, `docs/testing-strategy.md` and `docs/test-results.md`.
+
+```text
+.github/workflows/foundation.yml
+backend/.env.example
+backend/app/core/config.py
+backend/app/core/errors.py
+backend/app/main.py
+backend/app/models/__init__.py
+backend/requirements.txt
+frontend/.env.example
+frontend/app/globals.css
+frontend/app/page.tsx
+frontend/package.json
+backend/app/api/routes/auth.py
+backend/app/api/routes/profile.py
+backend/app/core/identity.py
+backend/app/schemas/student.py
+backend/app/services/__init__.py
+backend/app/services/profiles.py
+backend/migrations/versions/0002_student_accounts.py
+backend/tests/__init__.py
+backend/tests/browser.py
+backend/tests/database.py
+backend/tests/test_accounts.py
+frontend/account-tests/accounts.spec.ts
+frontend/app/(auth)/layout.tsx
+frontend/app/(auth)/login/page.tsx
+frontend/app/(auth)/register/page.tsx
+frontend/app/(student)/dashboard/page.tsx
+frontend/app/(student)/error.tsx
+frontend/app/(student)/layout.tsx
+frontend/app/(student)/profile/page.tsx
+frontend/app/api/v1/[...path]/route.ts
+frontend/components/auth-form.tsx
+frontend/components/brand.tsx
+frontend/components/completion.tsx
+frontend/components/profile-form.tsx
+frontend/components/student-nav.tsx
+frontend/lib/server-api.ts
+frontend/lib/student.ts
+frontend/playwright.accounts.config.ts
+```
 
 ## Phase 1 verification
 
@@ -111,7 +161,7 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 
 | ID | Requirement | Evidence needed | Test status |
 | --- | --- | --- | --- |
-| AC-01 | F02, S04 | Anonymous access denied for profile, resumes, JDs and applications. | Not run |
+| AC-01 | F02, S04 | Anonymous access denied for profile, resumes, JDs and applications. | Partial · profile denial passed, other routes unbuilt |
 | AC-02 | F05–F06 | Valid PDF parsed and visible only to owner. | Not run |
 | AC-03 | F10 | Pasted JD yields responsibilities and required/preferred skills. | Not run |
 | AC-04 | F11 | Every requirement labeled with evidence or an explanation. | Not run |

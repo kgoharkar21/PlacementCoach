@@ -4,7 +4,16 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
-## Phase 1 decisions · 24 December 2026
+## Phase 2 decisions · 24 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D14 | The user explicitly approved FastAPI Users with local PostgreSQL sessions after reviewing Supabase Auth, FastAPI Users and Better Auth. This resolves identity selection in D04. | No external account or provider secrets. We operate credentials and sessions locally. Supabase Auth was a proposed default. Better Auth would add a Next.js identity integration. Storage selection remains open. |
+| D15 | Use the provider's SQLAlchemy database strategy and cookie transport with a digest-only token adapter. See [FastAPI Users sessions](https://fastapi-users.github.io/fastapi-users/latest/configuration/authentication/strategies/database/) and [password handling](https://fastapi-users.github.io/fastapi-users/latest/configuration/password-hash/). | Server-side revocation and an absolute one-day default lifetime. Use asyncpg for the asynchronous account path and keep psycopg for migrations and existing health checks. Reassess dependency support before production because the [provider project](https://github.com/fastapi-users/fastapi-users) is in maintenance mode. |
+| D16 | Use a same-origin Next.js write handler with allowlisted routes, an explicit origin check and custom request header in FastAPI. See [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html). | The Secure, HttpOnly cookie is never sent in a JSON payload. Password policy, timeout, phone format and the 1900–2100 graduation-year bounds are reversible defaults. No email or recovery sender has been configured. |
+| D17 | Adopt the Phase 2 page names and the authenticated `/profile/me` contract. First login opens a skippable profile form. Completion uses ten equally weighted fields and excludes phone. | Email is read-only and comes from the identity. The dashboard lists eight unavailable tools. The wider profile, settings and future reporting requirements remain tracked. |
+
+## Phase 1 decisions
 
 The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The decisions here supersede earlier open items only for the foundation.
 
@@ -30,7 +39,7 @@ The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The de
 | D01 | PDF §16 places JD matching before full RAG, and tailoring and quiz before learning. P4 precedes P5 and P6 precedes P7. P3 already requests ingestion preparation. | Preserve both sequences in the [roadmap](implementation-roadmap.md). For a named task follow its scope. For an unnumbered build confirm the order before the schedules diverge. A deterministic match can use relational facts before vector search. |
 | D02 | PDF §2 calls the Career Assistant a recommended baseline. §§1, 6.9, 15 (AC-17), 16 and 20 include it. P10 explicitly requests it and secure history, where §6.9 allows history. | Track assistant and private, inspectable history as P10 deliverables. Keep the Company Research Agent separate and deferred. |
 | D03 | PDF §§12.4 and 18.1 leave unlimited retakes provisional. P7 explicitly permits them. §13 requires rate limiting. | P7 settles the attempt count for that task. Allow unlimited retakes with feedback. Rate-limit submissions without a lifetime cap. Question reuse, randomization and cooldown are open. |
-| D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. No explicit auth or vector provider approval is recorded. Document any baseline adopted before integration. |
+| D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. D14 records Phase 2 identity approval. Vector provider selection remains open. |
 | D05 | PDF §6.3 and §14.1 say a retrieval miss is unverified. §19 also describes missing as no supporting evidence. P5 gives three evidence levels while AC-04 requires four labels. | Preserve all four labels. Confirm the boundary before implementing classification. Proposed mapping below. |
 | D06 | PDF §9 models each tailored row as a version but also mentions uniqueness of (tailored_resume_id, version). §§6.6 and 11.3 refer to current version and retained old unlocks. §12.6 shows only an unlock lookup. | Pin every relationship to one immutable row. Confirm version grouping and whether historical downloads remain available. Preserve old associations. Always check a matching pass and unlock, even though the sample omits the explicit pass lookup. |
 | D07 | PDF §10 suggests a subset of operations, including a PDF example. §§3 and 11 show PDF and DOCX downloads. P3 and P9 also require replacement or deletion. | Plan both export formats behind the same gate. PDF-first refers to source uploads. Add missing operation contracts during the relevant task. Set retention policy before deleting originals. |
@@ -52,7 +61,7 @@ Neither missing nor unverified establishes inability. The required extent of rev
 | Area | Starting point and rationale | Still open |
 | --- | --- | --- |
 | Web and API | Next.js, React, TypeScript, Tailwind CSS and form validation. Python, FastAPI and Pydantic for typed contracts. One modular backend and worker. | Package versions, data-fetch pattern, ORM, migration runner, job runner and checkpoint strategy. |
-| Identity and storage | Supabase Auth and private Storage match the PDF examples. Server-mediated streaming simplifies access checks. | Final provider, session strategy, storage configuration and deletion rules. |
+| Storage | Private Supabase Storage remains a candidate. Identity is resolved separately in D14. | Final storage provider, retention and deletion rules. |
 | Retrieval and models | PostgreSQL with pgvector keeps relational facts and vectors together. One adapter per model role. Use LangChain components only where useful. | LLM and embedding provider, budget, dimensions, chunk size, overlap, retrieval thresholds, evaluation data, approved reference library and provider data handling. |
 | Resume and quiz | One ATS-friendly template and five single-answer multiple-choice questions with deterministic grading. | Layout, question format sign-off, insufficient material for five sound questions, retry details in D03 and D08. Free text needs a rubric, evaluation and appeal safeguards first. |
 | Inputs and privacy | Start with PDF source resumes and manually pasted JDs. OCR only for scans. Retain raw text privately alongside structured corrections. | Upload size, parsing limits, malware checks, optional JD file, source DOCX, profile history, retention and deletion across files, vectors, derived versions, evidence, conversations and backups. |
@@ -69,3 +78,4 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | --- | --- |
 | 2026-12-24 | Prompt 0 captured PDF v1.0 and the prompt-specific differences above. No change to the source document or implementation. |
 | 2026-12-24 | Phase 1 implemented the local foundation under D09–D13. The original PDF remains unchanged. Phase 2 awaits explicit approval. |
+| 2026-12-24 | Phase 2 implemented the approved local identity provider, requested profile fields and initial authenticated dashboard. Phase 3 awaits explicit approval. |

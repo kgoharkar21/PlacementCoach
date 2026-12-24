@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:accounts": "playwright test --config playwright.accounts.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",

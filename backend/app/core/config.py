@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, SecretStr, ValidationError, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
     cors_origins: list[AnyHttpUrl]
     secret_key: SecretStr | None = None
+    session_lifetime_seconds: int = Field(default=86400, ge=1, le=2592000)
 
     @field_validator("database_url")
     @classmethod
@@ -59,5 +60,5 @@ def load_settings() -> Settings:
         return Settings()
     except (ValidationError, SettingsError):
         raise RuntimeError(
-            "Invalid backend configuration. Check APP_ENV, DATABASE_URL and CORS_ORIGINS."
+            "Invalid backend configuration. Check APP_ENV, DATABASE_URL, CORS_ORIGINS and SESSION_LIFETIME_SECONDS."
         ) from None

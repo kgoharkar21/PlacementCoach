@@ -1,5 +1,25 @@
 # CareerPilot AI test results
 
+## Phase 2 results
+
+**24 December 2026 · Windows x64 · local PostgreSQL 17.12 · Chrome.** Before edits, the 12 foundation backend tests, three browser tests, lint, migrations and production build passed. Final combined results were **26/26 backend tests and 8/8 browser tests**. The original 15 tests are included in those totals.
+
+| Check | Final result | Evidence |
+| --- | --- | --- |
+| Backend · `python -m pytest -q` | 26/26 passed in 9.94 s | 12 foundation cases and 14 [account cases](../backend/tests/test_accounts.py) using FastAPI Users 15.0.5 with real PostgreSQL. |
+| Health browser · `npm test` | 3/3 passed in 4.7 s | Existing Next.js development service, FastAPI startup, live database, interrupted request, retry and mobile layout. |
+| Account browser · `python -m tests.browser` | 5/5 passed in 26.4 s | [Production-build journeys](../frontend/account-tests/accounts.spec.ts) cover forms, password controls, pending and rejected login, optional setup, mobile navigation, persistence, edits, completion, eight upcoming modules, two-tab sign-out, returning login and actual session expiry. |
+| Migrations | Passed | Alembic applied `0002_student_accounts` to development with no detected drift. The disposable database also passed downgrade to the foundation and re-upgrade. |
+| Quality | Passed | Ruff lint and formatting, `pip check`, ESLint, standalone `tsc --noEmit` and the Next.js production build with TypeScript checks. |
+| Final inspection | Passed | The development database held Alembic tracking and the three Phase 2 tables. No temporary account test databases remained. Both private routes redirected anonymous requests to login. All 77 internal documentation links resolved. |
+| Docker Compose and remote GitHub Actions | Untested | Workflow configuration includes the new suite. The Windows run used the portable cluster. |
+
+**Security results.** The local provider handled credentials. Duplicate registration and duplicate profile rows were rejected. Unauthorized, tampered, expired, logged-out and deleted-identity sessions were denied. Tests checked cookie attributes, absence of a raw token in session storage, sanitized responses, incorrect origin or missing custom header, profile owner manipulation, cross-user isolation and preservation of omitted fields. A two-tab test exposed a double redirect on logout. Reusing the same notification channel fixed it. The corrected test verified the initiating tab's confirmation and the other tab's loss of access.
+
+**Performance review.** Each protected page requests one uncached profile including its completion value. Token lookup and canonical email lookup use indexed keys. Protected identity reads exclude the password hash. Partial changes use an owner-filtered update with returning data. Both engine pools have explicit limits. Password hashing is synchronous within the provider and has not been load-tested. No app-level profile cache was introduced. The final build reported compilation in 2.1 s, TypeScript in 4.1 s and static generation in 807 ms. These are tool durations. No page-speed, throughput, memory or API latency benchmark was collected.
+
+**Limits.** The tested integration uses local FastAPI Users. External providers, email verification, recovery delivery, production rate limits, row-level security and deployment remain outside the verified scope. Screenshots were inspected for desktop registration and dashboard and the mobile profile. The broader product requirements remain in [traceability](requirements-traceability.md).
+
 ## Phase 1 results
 
 **24 December 2026 · Windows x64 · local development.** The final Phase 1 execution passed **12/12 backend tests and 3/3 browser tests**. This record summarizes the original run. The final documentation review did not rerun the application, tests or build.

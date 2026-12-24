@@ -24,6 +24,7 @@ jobs:
       - name: Verify Python and database
         run: |
           ruff check backend/app backend/migrations backend/tests scripts
+          ruff format --check backend/app backend/migrations backend/tests scripts
           cd backend
           python -m alembic upgrade head
           python -m alembic check
@@ -37,3 +38,6 @@ jobs:
           (cd ../backend && exec python -m uvicorn app.main:create_app --factory) &
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/api/v1/health
           npm test
+      - name: Verify account journeys with disposable PostgreSQL
+        working-directory: backend
+        run: python -m tests.browser

@@ -1,0 +1,72 @@
+"""Run the account browser suite against disposable PostgreSQL and a local build."""
+
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from tests.database import isolated_database
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+
+
+def run() -> None:
+    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+    if not npm or not (FRONTEND / ".next/BUILD_ID").exists():
+        raise SystemExit(
+            "Install dependencies and run npm run build in frontend first."
+        )
+    browser_env = {**os.environ, "API_INTERNAL_URL": "http://127.0.0.1:8100"}
+    browser_env.pop("DATABASE_URL", None)
+    with isolated_database():
+        env = {
+            **os.environ,
+            "APP_ENV": "test",
+            "SESSION_LIFETIME_SECONDS": "12",
+            "CORS_ORIGINS": '["http://127.0.0.1:3100"]',
+        }
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:create_app",
+                "--factory",
+                "--port",
+                "8100",
+                "--host",
+                "127.0.0.1",
+                "--log-level",
+                "warning",
+            ],
+            env=env,
+        )
+        try:
+            for _ in range(45):
+                if server.poll() is not None:
+                    raise RuntimeError("Test API exited before startup")
+                try:
+                    with urlopen(
+                        "http://127.0.0.1:8100/api/v1/health", timeout=1
+                    ) as response:
+                        if b"connected" in response.read():
+                            break
+                except URLError:
+                    pass
+                time.sleep(0.3)
+            else:
+                raise RuntimeError("Test API failed to start")
+            subprocess.run(
+                [npm, "run", "test:accounts"], cwd=FRONTEND, env=browser_env, check=True
+            )
+        finally:
+            server.terminate()
+            server.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    run()
