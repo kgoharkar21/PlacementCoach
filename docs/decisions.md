@@ -2,7 +2,19 @@
 
 [Specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · Prompt 0 review
 
-The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. No provider, deployment, schema or product policy was configured during this review.
+The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
+
+## Phase 1 decisions · 24 December 2026
+
+The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The decisions here supersede earlier open items only for the foundation.
+
+| ID | Choice and rationale | Boundary |
+| --- | --- | --- |
+| D09 | The Phase 1 request specifies Next.js, React, TypeScript, Tailwind, Python, FastAPI, Pydantic and PostgreSQL. Use App Router and direct browser fetch so CORS and failures are visible. | A public status page is the only application UI. No identity provider or production hosting selection. |
+| D10 | PostgreSQL 17 with psycopg 3, SQLAlchemy 2 and Alembic. A synchronous route uses a pooled engine in FastAPI's thread pool. A no-op initial revision verifies migrations without product tables. | No extensions, vector schema or hosted database commitment. Review database roles and timeout needs before adding workloads. |
+| D11 | Use Compose for a portable local service. Docker was unavailable on this Windows x64 machine, so a helper starts an isolated PostgreSQL 17.12 cluster using locally installed binaries, loopback and password authentication. | Both paths use the same generated settings. Run only one. The local bootstrap role is for development. Avoid syncing live database files or secrets. |
+| D12 | One liveness endpoint runs a database query on every check. HTTP 200 means the API responded. The database field carries the query result. | A readiness check must inspect both fields. There is no synthetic healthy fallback. |
+| D13 | pytest and FastAPI TestClient exercise real database access. Playwright verifies browser integration and network failure. Use ESLint 9 for the installed React lint plugin's peer range and Ruff for Python. | ESLint 9 carries an upstream support warning. Revisit when the plugin supports a newer major. A GitHub Actions workflow is provided but has not been executed remotely. |
 
 ## Rules that must survive implementation
 
@@ -56,3 +68,4 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | Date | Record |
 | --- | --- |
 | 2026-12-24 | Prompt 0 captured PDF v1.0 and the prompt-specific differences above. No change to the source document or implementation. |
+| 2026-12-24 | Phase 1 implemented the local foundation under D09–D13. The original PDF remains unchanged. Phase 2 awaits explicit approval. |

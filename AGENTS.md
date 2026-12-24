@@ -19,6 +19,19 @@ These instructions apply across this repository. CareerPilot AI is a private car
 - Create a new immutable version and new quiz on every edit or regeneration. Keep preview locked for export. Exactly **five** questions per quiz. Grade on the server with a private key. Record every valid attempt. **0–3/5 stay locked. Only 4/5 and 5/5 unlock the exact version.** Permit unlimited retakes under Prompt 7. Recheck identity, ownership, version, passing attempt, unlock and private file at download. Never trust a client score, flag or URL.
 - Require confirmation for important assistant changes and any approved external action. No automatic applications, scraping, recruiter contact, email, external job feeds or paid integrations without explicit scope and configuration.
 
+## Permanent testing and code quality requirements
+
+- Follow the [testing strategy](docs/testing-strategy.md) for every phase. Identify affected requirements and test both successful and failed operations. Reproduce a bug with a regression test where practical. Preserve existing coverage and fix the cause of failures rather than weakening assertions.
+- Keep code modular, typed and readable. Review input and output validation, resource cleanup, error handling, accessibility and dependency changes. Keep credentials and private data out of fixtures, snapshots, logs and reports.
+- For Python changes, run Ruff lint and format checks and relevant pytest tests. For frontend changes, run ESLint, the production build with TypeScript checks and relevant Playwright tests. For schema changes, verify Alembic against a disposable PostgreSQL database. Verify cross-layer changes against real services.
+- For documentation-only work, check links, examples, requirement IDs, test counts and status consistency. Keep prior execution evidence separate from checks performed during the review.
+
+## Permanent performance and optimization requirements
+
+- Review performance every phase. Check for avoidable renders, requests, payloads, blocking work, repeated queries, unbounded retries and leaked resources. Review retrieval and model costs when those workflows exist.
+- Investigate observed bottlenecks before adding complexity. For performance changes, record the workload, environment, metric and baseline, then repeat the same measurement after the change. Recheck behavior, authorization, privacy and error handling.
+- Record measured results, assumptions, risks and unmeasured areas in [test results](docs/test-results.md). Never infer speedups from configuration values, build output or passing tests. Flag missing evidence and avoid speculative benchmarks.
+
 ## Verification and handoff
 
 - Add tests for new logic and run relevant unit, API, integration, security and end-to-end checks. Include negative cases, owner isolation and regressions. For the gate, exercise all six scores, direct API calls, tampering and version isolation. Fix regressions before moving on.

@@ -2,7 +2,7 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Prompt 0, documentation only.** The starting repository had Git metadata, a README and the source PDF. No application phase has started. Prompt 0 and PDF phase 0 are different milestones.
+**Current milestone — Phase 1 foundation (P1, PDF phase 0).** The local dashboard, API and PostgreSQL connection are verified. See [Phase 1 results](requirements-traceability.md#phase-1-verification) for tooling and remaining checks. The next phase requires explicit user approval.
 
 ## Sequence and dependencies
 
@@ -44,4 +44,4 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 5. **Staging.** Build Docker environments, configure protected credentials and allowed origins, exercise production migrations, private storage, backup and restore, deploy web/API/worker, verify HTTPS, health, logs and error monitoring. Record deployment and recovery steps.
 6. **Handoff.** Require passing AC-01 through AC-18 and relevant security and regression tests before production. Update the README, environment reference, deployment guide and traceability. Report file changes, commands, test outcomes, known issues and unfinished items. Do not substitute fake responses for working integrations.
 
-The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. There are no runtime results at Prompt 0.
+The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. The product acceptance suite remains pending.

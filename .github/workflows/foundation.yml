@@ -1,0 +1,39 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare development stack
+        run: |
+          python scripts/setup_env.py
+          docker compose --env-file backend/.env -f infra/docker-compose.yml up -d --wait
+          python -m pip install -r backend/requirements-dev.txt
+          npm ci --prefix frontend
+      - name: Verify Python and database
+        run: |
+          ruff check backend/app backend/migrations backend/tests scripts
+          cd backend
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m pytest -q
+      - name: Verify web application
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run build
+          npx playwright install --with-deps chromium
+          (cd ../backend && exec python -m uvicorn app.main:create_app --factory) &
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/api/v1/health
+          npm test

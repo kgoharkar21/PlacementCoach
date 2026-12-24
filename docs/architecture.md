@@ -1,6 +1,22 @@
 # CareerPilot AI architecture
 
-**Design proposal · no application code yet.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phase 1 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+
+## Running foundation
+
+The only web route for this phase is `/`. The Next.js App Router serves the development status page. A client component calls the configured FastAPI origin directly on mount and manual refresh. The client aborts after eight seconds, checks the response shape and distinguishes a database outage from an unreachable API. It displays the time of the last completed check.
+
+```text
+Next.js on 127.0.0.1:3000
+  → GET http://127.0.0.1:8000/api/v1/health
+  → FastAPI route and Pydantic response
+  → SQLAlchemy pool and psycopg 3
+  → PostgreSQL 17 on 127.0.0.1:5432, SELECT 1
+```
+
+The public health route returns HTTP 200 with `backend=running` and `database=connected` or `database=unavailable`. Responses disable caching. The FastAPI factory loads validated settings, limits CORS to configured origins, registers safe JSON errors and exposes `/docs`, `/redoc` and `/openapi.json`. The application lifespan creates and disposes the engine. Connections are checked on checkout and released after the query. Pool wait, connect and statement timeouts are bounded.
+
+Alembic shares database settings and the declarative metadata registry. Revision `0001_foundation` leaves only `alembic_version`. There are no product models, worker, provider integration or private routes yet. [Local setup](../README.md) documents the active environment variables and [the file inventory](requirements-traceability.md#phase-1-files) identifies the implemented modules. The remaining sections describe the target product.
 
 ## Product and journey
 
@@ -23,11 +39,11 @@ Browser → Next.js web app → FastAPI routers → services → repositories �
 
 Use a modular monolith. The worker runs backend modules and shares their authorization and persistence rules. The UI presents typed data, validates forms and polls progress. Routers validate requests and sessions. Services enforce permissions, business rules, grading, exports and writes. Repositories constrain queries by owner. Models have no unrestricted database or storage access.
 
-The proposed web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL is requested for the foundation. pgvector, Supabase Auth and private Supabase Storage are proposed defaults. LangGraph is requested for the tailoring task. No separate vector service is proposed.
+The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. pgvector, Supabase Auth and private Supabase Storage are proposed defaults. LangGraph is requested for the tailoring task. No separate vector service is proposed.
 
 ## Proposed repository layout
 
-Only the README, source PDF and review documents belong to the current baseline. The tree below describes future locations under the existing repository root.
+The tree below shows the target layout including future modules. Phase 1 also uses `backend/app/database/` for the engine, `scripts/` for setup, `frontend/tests/` for Playwright and `.github/workflows/` for basic CI.
 
 ```text
 AGENTS.md
@@ -100,7 +116,7 @@ The 26 proposed operations from PDF §10 are relative to `/api/v1`. All await im
 | Assistant | `POST /career-chat/messages` | Return grounded answers and source references. |
 | Progress | `GET /agent-runs/{id}` | Retrieve safe state, progress and error details. |
 
-**Contracts to define during implementation.** P1 needs a health check. Identity may use provider flows. The suggested list does not cover every operation. Specify dashboard aggregation, profile deletion and settings, private original viewing, source replacement and deletion, JD selection and correction, plan review and regeneration, version editing, history reads, application detail and deletion, assistant approvals and user data deletion as their modules are built.
+**Contracts to define during implementation.** Identity may use provider flows. The suggested list does not cover every operation. Specify dashboard aggregation, profile deletion and settings, private original viewing, source replacement and deletion, JD selection and correction, plan review and regeneration, version editing, history reads, application detail and deletion, assistant approvals and user data deletion as their modules are built.
 
 Use typed schemas, safe error codes and messages, pagination and idempotency keys for retryable submissions or creation. Return HTTP 202 and an owner-scoped run reference for long tasks. Use bounded retries and safe recovery. Keep storage paths, private answer keys, credentials and internal prompts out of API payloads.
 

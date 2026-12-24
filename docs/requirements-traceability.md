@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Prompt 0 baseline.** The initial repository contained a README and the PDF. No frontend, backend, migrations, infrastructure or tests were present. Every product row starts **Unbuilt**. All verification statements below describe expected results. None represents a passing test.
+**Phase 1 foundation.** F01 is locally verified. Compose and hosted CI are configured and awaiting execution. Only the foundation portions of S01, S02 and S05 have been exercised. F02–F27 remain unbuilt. The product acceptance and quiz matrices remain future test targets.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -10,7 +10,7 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 
 | ID | Source | Scope | Required behavior and verification | Status |
 | --- | --- | --- | --- | --- |
-| F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Unbuilt |
+| F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Verified locally · Compose and CI unrun |
 | F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Unbuilt |
 | F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Unbuilt |
 | F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Unbuilt |
@@ -42,13 +42,68 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 
 | ID | Source | Verification target | Status |
 | --- | --- | --- | --- |
-| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Unbuilt |
-| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Unbuilt |
+| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · status page only |
+| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · API and migration infrastructure |
 | S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Unbuilt |
 | S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Unbuilt |
-| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Unbuilt |
-| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Unbuilt |
-| S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Unbuilt |
+| S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · configuration and safe health errors |
+| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Release verification pending · local foundation tests only |
+| S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 1 verification
+
+On 24 December 2026, **12/12 backend tests and 3/3 browser tests passed** locally. F01 also passed the PostgreSQL outage and recovery check, Alembic verification, frontend production build, ESLint and Ruff checks. Docker Compose and remote GitHub Actions remain untested. These results cover the local foundation only. No product acceptance criterion has been executed.
+
+See the [Phase 1 test record](test-results.md#phase-1-results), [performance review](test-results.md#performance-and-optimization-review), [testing strategy](testing-strategy.md) and [setup commands](../README.md).
+
+## Phase 1 files
+
+Changed documentation includes `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/implementation-roadmap.md` and this report. The local generated configuration files `backend/.env` and `frontend/.env.local` remain ignored. New source and tooling files follow.
+
+```text
+.github/workflows/foundation.yml
+.gitignore
+backend/.env.example
+backend/alembic.ini
+backend/app/__init__.py
+backend/app/api/__init__.py
+backend/app/api/routes/__init__.py
+backend/app/api/routes/health.py
+backend/app/core/__init__.py
+backend/app/core/config.py
+backend/app/core/errors.py
+backend/app/database/__init__.py
+backend/app/database/connection.py
+backend/app/main.py
+backend/app/models/__init__.py
+backend/app/schemas/__init__.py
+backend/app/schemas/health.py
+backend/migrations/env.py
+backend/migrations/script.py.mako
+backend/migrations/versions/0001_foundation.py
+backend/requirements-dev.txt
+backend/requirements.txt
+backend/tests/test_foundation.py
+frontend/.env.example
+frontend/app/globals.css
+frontend/app/icon.svg
+frontend/app/layout.tsx
+frontend/app/page.tsx
+frontend/components/flight-scene.tsx
+frontend/components/status-panel.tsx
+frontend/eslint.config.mjs
+frontend/lib/api.ts
+frontend/next.config.ts
+frontend/package-lock.json
+frontend/package.json
+frontend/playwright.config.ts
+frontend/postcss.config.mjs
+frontend/tests/health.spec.ts
+frontend/tsconfig.json
+infra/docker-compose.yml
+scripts/local_postgres.py
+scripts/setup_env.py
+```
 
 ## Acceptance index
 

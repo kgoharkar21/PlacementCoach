@@ -1,0 +1,20 @@
+# Local configuration and private development data
+.env
+.env.*
+!.env.example
+.local/
+*.log
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db
