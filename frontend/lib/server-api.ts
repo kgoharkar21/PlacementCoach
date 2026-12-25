@@ -15,7 +15,7 @@ export async function callApi(path: string, init: RequestInit = {}) {
     headers,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(path.startsWith("resumes") ? 90000 : 10000),
+    signal: AbortSignal.timeout(path.startsWith("resumes") || path === "jobs/pdf" ? 90000 : 10000),
   });
 }
 

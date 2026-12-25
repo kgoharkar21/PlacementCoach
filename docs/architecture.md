@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1–4 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–5 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -39,7 +39,7 @@ Alembic shares the configured PostgreSQL database and declarative registry. The 
 
 **Completion.** Name, identity email, college, degree, branch, graduation year, skills, interests, target roles and locations have equal weight. Each nonempty field contributes 10 percentage points. Phone is excluded. Completion does not gate access. The UI accepts comma-separated lists and submits changed fields. First login opens optional profile setup. Subsequent logins open the dashboard.
 
-The remaining sections describe the broader product design. Only the public foundation and account operations above are active.
+The library, retrieval and Job Matcher sections describe implemented flows. Future modules are design guidance.
 
 ## Private resume library
 
@@ -89,7 +89,7 @@ Browser → Next.js web app → FastAPI routers → services → repositories �
 
 Use a modular monolith. The worker runs backend modules and shares their authorization and persistence rules. The UI presents typed data, validates forms and polls progress. Routers validate requests and sessions. Services enforce permissions, business rules, grading, exports and writes. Repositories constrain queries by owner. Models have no unrestricted database or storage access.
 
-The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. FastAPI Users supplies local authentication. PostgreSQL with pgvector stores the evidence index. Private Supabase Storage remains a proposal. LangGraph is requested for the tailoring task. No separate vector service is proposed.
+The implemented web stack is Next.js, React, TypeScript and Tailwind CSS. The API baseline is Python, FastAPI and Pydantic. PostgreSQL backs the foundation. FastAPI Users supplies local authentication. PostgreSQL with pgvector stores the evidence index. Private Supabase Storage remains a proposal. LangGraph runs the P5 analysis workflow. No separate vector service is proposed.
 
 ## Proposed repository layout
 
@@ -150,7 +150,7 @@ Use consistent responsive components, spacing, typography and colors. Provide ke
 
 ## Backend contract
 
-The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
 
 | Group | Suggested operations | Responsibility |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ Use typed schemas, safe error codes and messages, pagination and idempotency key
 
 ## Relational model
 
-PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope private rows by owner directly or through enforced parent relationships, timestamp changes and apply row-level security where supported. Use migrations. The implemented account and source tables are described above. Future snapshot representation remains open.
+PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope private rows by owner directly or through enforced parent relationships, timestamp changes and apply row-level security where supported. Use migrations. The implemented account and source tables are described above. See Job Matcher for the current report snapshot format.
 
 | Entity | Relationships and state |
 | --- | --- |
@@ -230,6 +230,35 @@ The [router](../backend/app/api/routes/rag.py) uses the existing verified sessio
 | `POST /search` | Body contains `query` and optional `document_ids`, `source_type` (resume), `source_id`, `source_version`, `page_number`, `section`, `top_k` and `min_score`. Returns ranked hits, metric and insufficient-evidence flag. |
 | `POST /query` | Same scope, with the server score floor enforced. Returns extractive answer, insufficient-evidence flag and verified citations. Missing provider configuration gives 503. |
 | `GET /chunks/{chunk_id}` | Read a currently authorized cited chunk. Citations include document and chunk UUIDs, source type, parent ID, version UUID and number, page, section and chunk offsets. |
+
+## Job Matcher
+
+The authenticated dashboard links to `/jobs`. Use `/jobs/new` to paste or review imported text and `/jobs/[jobId]` for edits, version selection and paginated history. `/jobs/[jobId]/analysis/[matchId]` polls only the status projection while work is active. Refreshing a report never submits work. The same-origin handler allowlists writes and narrow read paths. Server-rendered pages read FastAPI directly with the session cookie. Responses are private and uncached. Every write uses the existing origin and header checks.
+
+### Job API
+
+The [router](../backend/app/api/routes/jobs.py) uses [typed contracts](../backend/app/schemas/jobs.py) and the existing verified session. Suffixes are relative to `/api/v1/jobs`. A foreign, mismatched or trashed source returns 404. Invalid inputs return 422. Conflicting revisions or an unavailable index return 409.
+
+| Method | Suffix | Contract |
+| --- | --- | --- |
+| POST | root | 201. Required `description_text` (1–12000 characters after rejecting blank text), optional `company`, `role`, `location` (180 each) and inert HTTP(S) `source_url` (2048, no credentials). The UI supplies a UUID `request_id` for retries. |
+| POST | `/pdf` | Import one multipart `file` under the resume limits. Reuse the private file adapter, validation, slots and bounded worker. Discard temporary bytes on return or failure. Review the extracted text in the editor before submitting it. No JD file URL, resume record or OCR. |
+| GET | root or `/{jid}` | Current owner’s metadata list including last visible run or single saved description. Lists use `page` starting at 1, ten items and a `more` flag. Use `trash=true` for deleted jobs. |
+| PUT | `/{jid}` | Replace fields with observed `revision`. Increment under lock. Past analyses retain their JD. Edits without an analysis do not create a separate report. |
+| DELETE / POST | `/{jid}` / `/{jid}/restore` | 204. Reversible trash includes all reports. Trashing a source or version also hides its analyses. |
+| POST | `/{jid}/analyze` | Supply `revision`, `resume_id`, `resume_version_id`, UUID `request_id` and optional `confirmed_profile_at` matching the displayed profile update timestamp. 202 with run ID and Location. Retry with the same key. A deliberate rerun uses a new key. |
+| GET | `/{jid}/matches`, `/{jid}/matches/{mid}`, `/{jid}/matches/{mid}/status` | Paginated metadata, detailed snapshot and report, or lightweight run status and safe error code. |
+| POST | `/{jid}/matches/{mid}/confirm-missing` | Require `confirm=true`, `requirement_id` on a partial or unverified finding and a new UUID `request_id`. 201 with a new report reference. The prior result stays unchanged. |
+
+[Revision 0005](../backend/migrations/versions/0005_jobs_jobs.py) creates owner-indexed `job_descriptions` and `job_matches`. Composite FKs bind owner, JD, resume and version. Unique request keys are owner-scoped. A match row is also the run record. It stores JD revision, exact input JSONB, filename, version number, analysis version, selected fact snapshot, confirmation times, stage, safe error and timestamps. Only a completed run has result JSONB. The [repository](../backend/app/repositories/jobs.py) excludes JSONB and page text from lists and status reads. Confirmation reports copy the same inputs. Restoring trash restores access. No permanent purge or downstream planning tables.
+
+### Graph and evidence rules
+
+1. The API resolves a confirmed, active, compatible indexed version, snapshots reviewed fields and optionally the displayed profile skills, degree and branch. A stale profile timestamp fails. Interest, goals, contact, job titles and project titles never prove skills. The [graph](../backend/app/agents/jobs.py) runs after commit with independent sessions and tracing disabled. One active analysis per student, two process slots, 150 seconds total, six graph steps maximum and the existing 65-second adapter timeout bound work. Only explicit transient errors receive one retry. A status read or new submission marks an unfinished run over 180 seconds old interrupted. Restarting requires a new submission. Native work may finish after timeout.
+2. **Analyzing.** The [JD analyzer](../backend/app/services/jd.py) segments lines, bullets, semicolons and sentences. It sends only numbered untrusted JD spans to the approved Qwen adapter. Constrained JSON and Pydantic require exactly one known label per span. Explicit headings override model labels. Code derives importance from source wording, preserves unspecified importance, splits simple lists and builds IDs, exact quotes, normalized text, review labels, keywords and an extractive overview. Summary falls back to the first three requirements. Ambiguity, injection markers, malformed output, missing labels or exceeding 40 spans, 480 characters per body, 48 requirements or the context budget can trigger review. Labeled fields and original text remain available for editing. Free-form labels can still be wrong.
+3. **Retrieving.** The shared [ranking service](../backend/app/rag/retrieval.py) batches distinct category and requirement queries in groups of 16 using symmetric MiniLM. One materialized candidate set restricts active owner, parent, exact version UUID and compatible indexed documents before exact pgvector ordering. Each query uses the configured top-k, metric and floor. The context filter excludes suspicious or oversized hits. No PDF reread, reindexing, answer generation or model access to student records.
+4. **Matching.** The [engine](../backend/app/services/matching.py) compares explicit phrases and limited aliases against typed, reviewed facts. It prefers semantically retrieved source support, then relevant projects and experience. A reviewed fact can support a result without a vector hit. A hit alone cannot. Match all explicit parts for matched, some for partial, and use unverified when ambiguous or unsupported. Missing requires the separate student action in D26. No duration calculation from dates, equivalence inference, numerical score or hiring forecast. Recommendations depend on the classification.
+5. **Validating and saving.** Check one finding per requirement and source membership. Recheck active source, confirmation timestamp, index and fact identity. Verify cited IDs, page, section, offsets and unchanged text against scoped chunks in bulk. Corrections and profile fields cite their snapshot key only. Commit the validated result and terminal state together. On history reads suppress PDF references that no longer validate. History reports the facts as originally reviewed, even if later corrected. Failed runs expose only safe status and input context.
 
 ## Evidence and retrieval
 

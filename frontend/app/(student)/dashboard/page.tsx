@@ -17,7 +17,6 @@ import { requireProfile } from "@/lib/server-api";
 
 export const metadata = { title: "Dashboard | CareerPilot AI" };
 const modules = [
-  ["Smart Job Matching", BriefcaseBusiness],
   ["AI Resume Tailor", PenLine],
   ["Skill Gap Analyzer", ChartNoAxesColumn],
   ["Learning Roadmap", Map],
@@ -70,6 +69,15 @@ export default async function Dashboard() {
                 <ArrowRight size={18} />
               </span>
               <h3 className="text-[15px] font-semibold">Resume Library</h3>
+            </Link>
+          </li>
+          <li>
+            <Link prefetch={false} href="/jobs" className="block h-full rounded-2xl border border-blue-200 bg-white p-5 text-brand hover:bg-blue-50">
+              <span className="mb-4 flex items-center justify-between">
+                <BriefcaseBusiness size={22} />
+                <ArrowRight size={18} />
+              </span>
+              <h3 className="text-[15px] font-semibold">Job Matcher</h3>
             </Link>
           </li>
           {modules.map(([label, Icon]) => (

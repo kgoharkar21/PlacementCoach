@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import PublicError
@@ -69,6 +69,17 @@ async def search(
         raise PublicError(422, "query_limit", "Shorten the query.")
     vector = vectors([await invoke(embed.embed_query, request.query)], 1, engine.dim)[0]
     scoped = stmt.cte("authorized").prefix_with("MATERIALIZED")
+    ranked = rank(engine, scoped, vector, request.min_score, request.top_k)
+    return [Hit.model_validate(row) for row in (await db.execute(ranked)).mappings()]
+
+
+def rank(
+    engine: Indexer,
+    scoped,
+    vector: list[float],
+    minimum: float | None = None,
+    k: int | None = None,
+) -> Select:
     v = scoped.c.embedding
     cfg = engine.cfg
     score = (
@@ -76,14 +87,54 @@ async def search(
         if cfg.rag_metric == "cosine"
         else 1 / (1 + v.l2_distance(vector))
     )
-    threshold = cfg.rag_threshold if request.min_score is None else request.min_score
-    ranked = (
+    threshold = cfg.rag_threshold if minimum is None else minimum
+    return (
         select(*(c for c in scoped.c if c.key != "embedding"), score.label("score"))
         .where(score >= threshold)
         .order_by(score.desc(), scoped.c.chunk_id)
-        .limit(request.top_k or cfg.rag_top_k)
+        .limit(k or cfg.rag_top_k)
     )
-    return [Hit.model_validate(row) for row in (await db.execute(ranked)).mappings()]
+
+
+async def search_version(
+    db: AsyncSession,
+    engine: Indexer,
+    owner: UUID,
+    rid: UUID,
+    vid: UUID,
+    queries: list[str],
+) -> dict[str, list[Hit]]:
+    """Batch symmetric MiniLM queries against one materialized, exact-version scope."""
+    provider = engine.providers.embedding
+    if not provider:
+        raise PublicError(503, "embedding_unavailable", "Embeddings unavailable.")
+    unique = list(dict.fromkeys(queries))
+    if not 1 <= len(unique) <= 48:
+        raise ValueError("Query limit")
+    encoded = []
+    for start in range(0, len(unique), 16):
+        batch = unique[start : start + 16]
+        encoded.extend(
+            vectors(
+                await invoke(provider.embed_documents, batch), len(batch), engine.dim
+            )
+        )
+    scoped = (
+        candidates(engine, owner)
+        .where(Resume.id == rid, ResumeVersion.id == vid)
+        .cte("authorized")
+        .prefix_with("MATERIALIZED")
+    )
+    branches = [
+        rank(engine, scoped, v).add_columns(literal(i).label("slot"))
+        for i, v in enumerate(encoded)
+    ]
+    results: dict[str, list[Hit]] = {q: [] for q in unique}
+    for row in (await db.execute(union_all(*branches))).mappings():
+        results[unique[row["slot"]]].append(Hit.model_validate(row))
+    for hits in results.values():
+        hits.sort(key=lambda h: (-h.score, h.chunk_id))
+    return results
 
 
 async def citation(

@@ -43,6 +43,12 @@ class LLMProvider(Protocol):
     ) -> Completion: ...
 
 
+class StructuredProvider(Protocol):
+    def classify_lines(
+        self, instructions: str, lines: list[str], labels: list[str]
+    ) -> str: ...
+
+
 @dataclass(frozen=True)
 class Providers:
     embedding: EmbeddingProvider | None = None

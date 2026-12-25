@@ -99,6 +99,47 @@ class Qwen:
             n_gpu_layers=0,
         )
 
+    def classify_lines(
+        self, instructions: str, lines: list[str], labels: list[str]
+    ) -> str:
+        """One constrained category per source span. The model cannot generate claims."""
+        from llama_cpp import LlamaGrammar
+
+        records = {str(i): line for i, line in enumerate(lines, 1)}
+        data = (
+            json.dumps(records, ensure_ascii=False)
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+        )
+        prompt = (
+            "<|im_start|>system\n" + instructions + "<|im_end|>\n"
+            "<|im_start|>user\n" + data + "<|im_end|>\n<|im_start|>assistant\n"
+        )
+        schema = {
+            "type": "object",
+            "properties": {key: {"enum": labels} for key in records},
+            "required": list(records),
+            "additionalProperties": False,
+        }
+        budget = 32 + 12 * len(records)
+        with self.lock:
+            if len(self.model.tokenize(prompt.encode(), special=True)) + budget > 4096:
+                return "{}"
+            try:
+                output = self.model.create_completion(
+                    prompt,
+                    temperature=0,
+                    max_tokens=budget,
+                    grammar=LlamaGrammar.from_json_schema(
+                        json.dumps(schema), verbose=False
+                    ),
+                )
+            finally:
+                self.model.reset()
+        if self.on_usage:
+            self.on_usage(output["usage"])
+        return output["choices"][0]["text"]
+
     def generate_answer(
         self, instructions: str, query: str, evidence: list[Evidence]
     ) -> Completion:

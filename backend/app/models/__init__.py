@@ -100,6 +100,7 @@ class ResumeVersion(Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("id", "user_id", name="uq_version_owner"),
+        UniqueConstraint("id", "resume_id", "user_id", name="uq_match_source"),
         UniqueConstraint("resume_id", "number", name="uq_resume_number"),
         CheckConstraint("number > 0 AND size_bytes > 0", name="positive_version_size"),
         CheckConstraint(
@@ -201,3 +202,77 @@ class DocumentChunk(Base):
     embedding_model: Mapped[str] = mapped_column(String(200))
     dimensions: Mapped[int]
     embedding: Mapped[list[float]] = mapped_column(VECTOR())
+
+
+class JobDescription(Base):
+    __tablename__ = "job_descriptions"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_job_owner"),
+        UniqueConstraint("user_id", "request_id", name="uq_job_request"),
+        Index("ix_job_library", "user_id", "deleted_at", "created_at"),
+        CheckConstraint(
+            "length(trim(description_text)) BETWEEN 1 AND 12000", name="job_text"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    request_id: Mapped[UUID]
+    company: Mapped[str | None] = mapped_column(String(180))
+    role: Mapped[str | None] = mapped_column(String(180))
+    location: Mapped[str | None] = mapped_column(String(180))
+    source_url: Mapped[str | None] = mapped_column(String(2048))
+    description_text: Mapped[str]
+    revision: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class JobMatch(Base):
+    __tablename__ = "job_matches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["job_id", "user_id"], ["job_descriptions.id", "job_descriptions.user_id"]
+        ),
+        ForeignKeyConstraint(
+            ["resume_version_id", "resume_id", "user_id"],
+            [
+                "resume_versions.id",
+                "resume_versions.resume_id",
+                "resume_versions.user_id",
+            ],
+        ),
+        UniqueConstraint("user_id", "request_id", name="uq_run_request"),
+        Index("ix_job_history", "user_id", "job_id", "created_at"),
+        Index("ix_match_source", "user_id", "resume_version_id"),
+        CheckConstraint(
+            "status IN ('queued','analyzing','retrieving','matching','validating','completed','needs_review','failed')",
+            name="job_state",
+        ),
+        CheckConstraint(
+            "(status='completed') = (result IS NOT NULL)", name="complete_report"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    request_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    job_id: Mapped[UUID]
+    resume_id: Mapped[UUID]
+    resume_version_id: Mapped[UUID]
+    version_number: Mapped[int]
+    filename: Mapped[str] = mapped_column(String(180))
+    revision: Mapped[int]
+    analysis_version: Mapped[str] = mapped_column(String(32), default="jd-v1")
+    jd_snapshot: Mapped[dict] = mapped_column(JSONB, deferred=True)
+    facts: Mapped[dict] = mapped_column(JSONB, deferred=True)
+    result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
+    status: Mapped[str] = mapped_column(String(24))
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

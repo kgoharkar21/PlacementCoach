@@ -1,10 +1,10 @@
 # CareerPilot AI
 
-CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library and a backend retrieval API for confirmed versions. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
+CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library and a backend retrieval API for confirmed versions, plus private JD analysis and Job Matcher. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
 
-## Upgrading from Phases 1–3
+## Upgrading from Phases 1–4
 
-Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations including revision 0004 and restart both servers. No external identity account, API key or email service is required.
+Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations through revision 0005 and restart both servers. No external identity account, API key or email service is required.
 
 ## First-time setup
 
@@ -93,7 +93,7 @@ Open [system status](http://127.0.0.1:3000), [Swagger UI](http://127.0.0.1:8000/
 
 ## Using a student account
 
-Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. The seven future tools are labeled **Coming soon**.
+Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. The six future tools are labeled **Coming soon**.
 
 FastAPI Users manages passwords. A persistent, HttpOnly, Secure, SameSite=Lax cookie identifies a PostgreSQL session. Use the same frontend origin throughout the session. Local Chrome tests used `http://127.0.0.1:3000`. Use HTTPS away from the local loopback context. Sign out revokes the current session. Other tabs in the same browser receive an account-change notification.
 
@@ -135,6 +135,32 @@ await rag("search", { query: "Which technical skills are listed?", top_k: 2 })
 await rag("query", { query: "Which technical skills are listed?" })
 ```
 
+## Job Matcher
+
+Install the [local providers](#local-retrieval-models) and enable both switches for analysis. The normal backend dependencies include LangGraph. Apply `0005_jobs` as in [startup](#start-the-application). Open [Job Matcher](http://127.0.0.1:3000/jobs) after signing in. Confirm a readable version in the Resume Library and allow indexing to finish. For a legacy version, use [backfill](#verify-retrieval).
+
+Paste a posting or import a text PDF and review the extracted text. The PDF is temporary. Optional URLs stay inert. Save up to 12,000 characters. For reliable extraction use short lines, for example
+
+```text
+Required skills: Python, PostgreSQL
+Preferred skills: Rust
+Responsibilities: Write tests
+```
+
+Choose a resume and exact version. Confirm the displayed profile facts only if accurate. Select **Save and analyze**. Check the original text and evidence under each result. If review is needed, edit the description and run again. Correct omissions in the resume and reconfirm it before rerunning. Use **I don’t meet this requirement** only for a genuine gap. This saves a new report. History retains prior snapshots. Job trash is restorable.
+
+Run these from the root after the production build, with local PostgreSQL running and ports 3100 and 8100 free. The last two commands use installed local weights.
+
+```powershell
+Set-Location backend
+$env:BROWSER_CHANNEL = "chrome"
+.\.venv\Scripts\python.exe -m pytest -q tests/test_jobs.py
+.\.venv\Scripts\python.exe -m tests.job_eval
+.\.venv\Scripts\python.exe -m tests.browser --jobs
+```
+
+See [job API and limits](docs/architecture.md#job-matcher) and [measurements](docs/test-results.md#phase-5-results). No external job feed, scraping or hiring score is involved.
+
 ## Environment variables
 
 | File | Variable | Purpose |
@@ -171,7 +197,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
+Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Revision `0005_jobs` adds `job_descriptions`, `job_matches` and exact-version ownership constraints. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
 
 For the browser suite, keep FastAPI and PostgreSQL running. Playwright starts Next.js if needed. From the root, use installed Chrome on Windows.
 
@@ -196,6 +222,6 @@ The runner starts an isolated test API and a Next.js production server with a 25
 
 ## Scope and verification limits
 
-Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, tailoring, matching and the career assistant remain unimplemented.
+Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, tailoring, dedicated skill planning and the career assistant remain unimplemented.
 
 See [architecture](docs/architecture.md), [decisions](docs/decisions.md), [traceability and results](docs/requirements-traceability.md) and [implementation order](docs/implementation-roadmap.md).

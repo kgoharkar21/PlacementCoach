@@ -118,15 +118,9 @@ async def library(
     )
 
 
-async def create_version(
-    request: Request, db: AsyncSession, owner: UUID, rid: UUID | None
-) -> Version:
+async def receive_pdf(request: Request, key: UUID) -> tuple[str, int, list[PageText]]:
     config = request.app.state.settings
     store = request.app.state.files
-    if rid:
-        await parent(db, owner, rid)
-    # Release the authentication connection while reading and parsing the PDF.
-    await db.commit()
     length = request.headers.get("content-length", "")
     if not length.isdecimal() or len(length) > 12:
         raise PublicError(411, "length_required", "Upload a file with a known size.")
@@ -138,26 +132,43 @@ async def create_version(
         .startswith("multipart/form-data")
     ):
         raise PublicError(415, "invalid_upload", "Choose a PDF to upload.")
+    saved = False
+    try:
+        async with request.form(max_files=1, max_fields=0, max_part_size=8192) as form:
+            uploaded = form.get("file")
+            if not isinstance(uploaded, UploadFile) or len(form) != 1:
+                raise PublicError(422, "invalid_upload", "Choose one PDF file.")
+            name = display_name(uploaded.filename or "", uploaded.content_type)
+            if (uploaded.size or 0) > config.resume_max_bytes:
+                raise PublicError(
+                    413, "file_too_large", "This PDF exceeds the size limit."
+                )
+            size = await run_in_threadpool(
+                save_source, store, key, uploaded.file, config
+            )
+            saved = True
+        pages = await run_in_threadpool(read_source, store, key, config)
+        return name, size, pages
+    except BaseException:
+        if saved:
+            await run_in_threadpool(store.discard_incomplete, key)
+        raise
+
+
+async def create_version(
+    request: Request, db: AsyncSession, owner: UUID, rid: UUID | None
+) -> Version:
+    store = request.app.state.files
+    if rid:
+        await parent(db, owner, rid)
+    # Release the authentication connection while reading and parsing the PDF.
+    await db.commit()
     key = uuid4()
     saved = False
     try:
         async with request.app.state.pdf_slots:
-            async with request.form(
-                max_files=1, max_fields=0, max_part_size=8192
-            ) as form:
-                uploaded = form.get("file")
-                if not isinstance(uploaded, UploadFile) or len(form) != 1:
-                    raise PublicError(422, "invalid_upload", "Choose one PDF file.")
-                name = display_name(uploaded.filename or "", uploaded.content_type)
-                if (uploaded.size or 0) > config.resume_max_bytes:
-                    raise PublicError(
-                        413, "file_too_large", "This PDF exceeds the size limit."
-                    )
-                size = await run_in_threadpool(
-                    save_source, store, key, uploaded.file, config
-                )
-                saved = True
-            pages = await run_in_threadpool(read_source, store, key, config)
+            name, size, pages = await receive_pdf(request, key)
+            saved = True
             extraction = await run_in_threadpool(
                 parse_fields, pages, SectionExtractor()
             )

@@ -2,7 +2,7 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 4 shared retrieval (P4, PDF phase 4).** Confirmed resume originals now support local indexing, exact pgvector retrieval and extractive answers with verified citations. Read the [evaluation and limitations](test-results.md#phase-4-results). Phase 5 has not started. JD analysis, matching, agent workflows and the Career Assistant remain unimplemented.
+**Current milestone — Phase 5 Job Matcher (P5, PDF phase 3).** The [job analysis workflow](architecture.md#job-matcher) consumes the Phase 4 index. See the [local test record](test-results.md#phase-5-results). The dedicated gap workflow and learning plan remain deferred to P6, pending explicit approval.
 
 ## Sequence and dependencies
 
@@ -14,7 +14,7 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 | 1 · Identity | P2 | F02–F04, S01, S04 | Registration, session, onboarding, dashboard, profile edits and logout work on desktop and mobile. Unauthenticated and second-user checks fail safely. |
 | 2 · Resume library | P3 | F05–F08 | Upload privately, extract, review, correct, confirm and retrieve an owned resume. Verify multi-source handling and failures. Preserve originals and restore trashed parents and versions under D18. Retain owner, page and evidence metadata. P4 consumes the original page text. |
 | 3 · JD and match | P5 | F10–F12 | Save a pasted JD, correct extraction and compare against reviewed facts. Show all requirements with supporting evidence or reasons, priority gaps and next steps. |
-| 4 · Shared retrieval | P4, P3 overlap | F08–F09, S03–S05 | Persist vectors, filter before search, validate references and evaluate retrieval quality. Prove isolation, including malicious document text. Local resume retrieval verified. Integration with matching remains a future task. |
+| 4 · Shared retrieval | P4, P3 overlap | F08–F09, S03–S05 | Persist vectors, filter before search, validate references and evaluate retrieval quality. Prove isolation, including malicious document text. Local resume retrieval verified. P5 uses exact-version retrieval. |
 | 5 · Tailoring | P7, first part | F15–F18 | Run the scoped LangGraph workflow. Validate every claim and create a version with traceable facts. Show a private locked preview. Deny all exports before a pass. |
 | 6 · Quiz gate | P7, second part | F19–F21 | Validate five questions and server-only grading. Exercise all six scores, unlimited retries, direct downloads, forged state, old attempts and regeneration. Grant access only to the matching owner and version. |
 | 7 · Roadmap | P6 | F13–F14 | Review, edit and accept a plan derived from the report and time budget. Persist progress and require approval to regenerate. |
@@ -30,7 +30,7 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 | --- | --- | --- |
 | P1–P2 | Document provider defaults, migration tooling, session validation, database permissions and private storage boundary. | Mistaking a recommendation for approval or allowing one student to access another's data. |
 | P3–P4 | D18–D25 cover retention, scope and local models. Reassess permanent retention and limits before production. Test correction, re-indexing and deletion. | Stale evidence, surviving private chunks or untrusted instructions influencing tools. |
-| P5–P6 | Define missing versus unverified and any optional score formula. Capture time budget and prerequisites. | Unsupported claims about ability, hiring odds or study time. |
+| P5–P6 | D26 fixes the four labels and counts. Time budget and prerequisites belong to P6. | Unsupported claims about ability, hiring odds or study time. |
 | P7 | Fix version identity, old-version policy, answer format, retry behavior and handling of insufficient evidence. Inspect every claim and authorization join. | Fabrication, unstable quiz keys, accidental grants and copied entitlements. |
 | P8–P10 | Validate rubrics, authorized tools, conversation scope and confirmation behavior. | Misleading feedback, data leakage or unapproved updates. |
 | P11 | Check deployment limits, backup recovery, rate and token budgets, redaction and user deletion. | Production data loss, uncontrolled cost or exposure of personal information. |
@@ -44,4 +44,4 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 5. **Staging.** Build Docker environments, configure protected credentials and allowed origins, exercise production migrations, private storage, backup and restore, deploy web/API/worker, verify HTTPS, health, logs and error monitoring. Record deployment and recovery steps.
 6. **Handoff.** Require passing AC-01 through AC-18 and relevant security and regression tests before production. Update the README, environment reference, deployment guide and traceability. Report file changes, commands, test outcomes, known issues and unfinished items. Do not substitute fake responses for working integrations.
 
-The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 passed locally. AC-01 is partial and the remaining product cases are pending.
+The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 through AC-04 passed on local fixtures. AC-01 and AC-18 remain partial across the product. Other product cases are pending.

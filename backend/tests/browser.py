@@ -16,7 +16,17 @@ from tests.sample_pdf import pdf
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 
+def job_app():
+    """Explicit opt-in to the installed models for the separate matching journey."""
+    from app.main import create_app
+    from app.rag.local import MiniLM, Qwen
+    from app.rag.providers import Providers
+
+    return create_app(providers=Providers(MiniLM(), Qwen()))
+
+
 def run() -> None:
+    jobs = "--jobs" in sys.argv
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     if not npm or not (FRONTEND / ".next/BUILD_ID").exists():
         raise SystemExit(
@@ -28,11 +38,12 @@ def run() -> None:
         sample = Path(storage) / "sample.pdf"
         sample.write_bytes(pdf())
         browser_env["TEST_RESUME_PATH"] = str(sample)
+        browser_env["TEST_JOBS"] = "1" if jobs else "0"
         env = {
             **os.environ,
             "APP_ENV": "test",
             "RESUME_STORAGE_DIR": str(Path(storage) / "uploads"),
-            "SESSION_LIFETIME_SECONDS": "25",
+            "SESSION_LIFETIME_SECONDS": "300" if jobs else "25",
             "CORS_ORIGINS": '["http://127.0.0.1:3100"]',
         }
         server = subprocess.Popen(
@@ -40,7 +51,7 @@ def run() -> None:
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "app.main:create_app",
+                "tests.browser:job_app" if jobs else "app.main:create_app",
                 "--factory",
                 "--port",
                 "8100",

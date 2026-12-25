@@ -4,12 +4,20 @@ const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const parent = "resumes/" + id;
 const version = parent + "/versions/" + id;
 const item = "(?:" + parent + "|" + version + ")";
+const job = "jobs/" + id;
+const match = job + "/matches/" + id;
 const allowed: Record<string, RegExp> = {
-  GET: new RegExp("^" + version + "/preview$"),
-  PUT: new RegExp("^(?:profile/me|" + version + "/extracted-data)$"),
-  DELETE: new RegExp("^" + item + "$"),
+  GET: new RegExp(
+    "^(?:resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
+  ),
+  PUT: new RegExp("^(?:profile/me|" + version + "/extracted-data|" + job + ")$"),
+  DELETE: new RegExp("^(?:" + item + "|" + job + ")$"),
   POST: new RegExp(
-    "^(?:auth/(?:register|login|logout)|resumes|" +
+    "^(?:jobs|jobs/pdf|" +
+      job +
+      "/(?:analyze|restore)|" +
+      match +
+      "/confirm-missing|auth/(?:register|login|logout)|resumes|" +
       parent +
       "/versions|" +
       item +
@@ -23,8 +31,18 @@ const allowed: Record<string, RegExp> = {
 async function forward(request: Request, context: RouteContext<"/api/v1/[...path]">) {
   const path = (await context.params).path.join("/");
   if (!allowed[request.method]?.test(path)) return new Response(null, { status: 404 });
-  const upload = path === "resumes" || path.endsWith("/versions");
-  const json = request.method === "PUT" || path.startsWith("auth/");
+  const upload =
+    request.method === "POST" &&
+    (path === "resumes" || path === "jobs/pdf" || path.endsWith("/versions"));
+  const page = new URL(request.url).searchParams.get("page");
+  const suffix =
+    path === "resumes" && request.method === "GET" && page && /^\d{1,6}$/.test(page)
+      ? "?page=" + page
+      : "";
+  const json =
+    request.method === "PUT" ||
+    path.startsWith("auth/") ||
+    (request.method === "POST" && path.startsWith("jobs") && !upload);
   const type = request.headers.get("content-type") || "";
   if (
     (json && !type.startsWith("application/json")) ||
@@ -44,7 +62,7 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
         return Response.json({ message: "Upload a file with a known size." }, { status: 411 });
       incoming.set("content-length", length);
     }
-    const response = await callApi(path, {
+    const response = await callApi(path + suffix, {
       method: request.method,
       body: upload ? request.body : json ? await request.text() : undefined,
       duplex: "half",

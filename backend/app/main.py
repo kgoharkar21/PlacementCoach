@@ -7,7 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.api.routes import auth, profile, rag, resumes
+from app.agents.jobs import JobWorkflow
+from app.api.routes import auth, jobs, profile, rag, resumes
 from app.api.routes.health import router
 from app.core.config import Settings, load_settings
 from app.core.errors import configure_errors
@@ -40,6 +41,7 @@ def create_app(
         app.state.indexer = Indexer(
             config, providers or configured(config), app.state.sessions
         )
+        app.state.jobs = JobWorkflow(app.state.indexer)
         try:
             yield
         finally:
@@ -58,7 +60,13 @@ def create_app(
     ) -> Response:
         response = await call_next(request)
         if request.url.path.startswith(
-            ("/api/v1/auth/", "/api/v1/profile/", "/api/v1/resumes", "/api/v1/rag/")
+            (
+                "/api/v1/auth/",
+                "/api/v1/profile/",
+                "/api/v1/resumes",
+                "/api/v1/rag/",
+                "/api/v1/jobs",
+            )
         ):
             response.headers["Cache-Control"] = "private, no-store"
         return response
@@ -76,4 +84,5 @@ def create_app(
     app.include_router(profile.router, prefix="/api/v1")
     app.include_router(resumes.router, prefix="/api/v1")
     app.include_router(rag.router, prefix="/api/v1")
+    app.include_router(jobs.router, prefix="/api/v1")
     return app

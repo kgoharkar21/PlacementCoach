@@ -4,6 +4,14 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
+## Phase 5 decisions · 25 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D26 | The user's Phase 5 request §§5–6 resolves D05 and supersedes the conflicting missing definition in PDF §19. Follow §§6.3 and 14.1. | A miss stays unverified. Use explicit student confirmation as the only missing path in this implementation. A confirmation creates a new report. Use counts. Update §19 in the next specification revision. |
+| D27 | Phase 5 §§2–4 and 7 require the existing private stack and a bounded LangGraph job workflow. P5 maps to PDF §16 phase 3. | Add LangGraph locally, keep D22–D25 and use no hosted tracing. The job match row doubles as run record. The graph calls Qwen once for line labels and rebuilds requirements from source spans. Document the P5 order and run-specific routes in the next revision. |
+| D28 | Reversible implementation choices for Phase 5 §§2, 4 and 8–10. | Keep reviewed JD text only after temporary private PDF import. Use restorable job trash. Hide reports while either source is trashed. Pin confirmed resume fields and only explicitly opted-in profile skills and education. Keep earlier snapshots after edits. Review permanent retention, erasure, quotas and worker recovery before deployment. |
+
 ## Phase 4 decisions · 25 December 2026
 
 | ID | Decision and source | Consequences |
@@ -71,21 +79,21 @@ The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The de
 | D02 | PDF §2 calls the Career Assistant a recommended baseline. §§1, 6.9, 15 (AC-17), 16 and 20 include it. P10 explicitly requests it and secure history, where §6.9 allows history. | Track assistant and private, inspectable history as P10 deliverables. Keep the Company Research Agent separate and deferred. |
 | D03 | PDF §§12.4 and 18.1 leave unlimited retakes provisional. P7 explicitly permits them. §13 requires rate limiting. | P7 settles the attempt count for that task. Allow unlimited retakes with feedback. Rate-limit submissions without a lifetime cap. Question reuse, randomization and cooldown are open. |
 | D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. D14 records Phase 2 identity approval. D22–D23 record Phase 4 vector and local provider decisions. |
-| D05 | PDF §6.3 and §14.1 say a retrieval miss is unverified. §19 also describes missing as no supporting evidence. P5 gives three evidence levels while AC-04 requires four labels. | Preserve all four labels. Confirm the boundary before implementing classification. Proposed mapping below. |
+| D05 | PDF §6.3 and §14.1 say a retrieval miss is unverified. §19 also describes missing as no supporting evidence. P5 gives three evidence levels while AC-04 requires four labels. | Preserve all four labels. Resolved by the explicit Phase 5 request in D26. |
 | D06 | PDF §9 models each tailored row as a version but also mentions uniqueness of (tailored_resume_id, version). §§6.6 and 11.3 refer to current version and retained old unlocks. §12.6 shows only an unlock lookup. | Pin every relationship to one immutable row. Confirm version grouping and whether historical downloads remain available. Preserve old associations. Always check a matching pass and unlock, even though the sample omits the explicit pass lookup. |
 | D07 | PDF §10 suggests a subset of operations, including a PDF example. §§3 and 11 show PDF and DOCX downloads. P3 and P9 also require replacement or deletion. | Plan both export formats behind the same gate. PDF-first refers to source uploads. Add missing operation contracts during the relevant task. See D18 for reversible deletion. |
 | D08 | PDF §12.5 returns the result of the current attempt as download state. §§9 and 11 describe persistent version unlocks. | Confirm whether retakes are offered after passing and how a later failure affects an existing entitlement. Never let a failed attempt create a grant. Keep attempt results separate from authorization. |
 
-### Proposed evidence mapping for D05
+### Evidence mapping for D05 and D26
 
-| P5 evidence level | Report label | Proposed test |
+| P5 evidence level | Report label | Test |
 | --- | --- | --- |
 | Confirmed | Matched | Reviewed evidence covers the requirement. |
 | Needs clarification | Partial | Evidence establishes only part of the requirement. Show which part. |
 | Needs clarification or inconclusive search | Unverified | Ambiguous, conflicting or incomplete material, including a search with no relevant hits. |
-| No evidence found | Missing | A review of the applicable source and profile establishes no documented support. A search miss alone is insufficient. |
+| Student-confirmed gap | Missing | The owner explicitly confirms a partial or unverified requirement is currently unmet. |
 
-Neither missing nor unverified establishes inability. The required extent of review for “missing” remains open. Explain each label with references or a reason. Any optional percentage needs a documented denominator, weights and treatment of unresolved items. Never interpret it as hiring probability.
+A gap records a time-specific self-report. Unverified is inconclusive. Explain each label with references or a reason. Any optional percentage needs a documented denominator, weights and treatment of unresolved items. Never interpret it as hiring probability.
 
 ## Recommended defaults, pending implementation
 
@@ -111,4 +119,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-24 | Phase 1 implemented the local foundation under D09–D13. The original PDF remains unchanged. Phase 2 awaits explicit approval. |
 | 2026-12-24 | Phase 2 implemented the approved local identity provider, requested profile fields and initial authenticated dashboard. |
 | 2026-12-24 | Phase 3 adds private source management, deterministic extraction and reversible trash under D18–D21. |
-| 2026-12-25 | The user authorized Phase 4, pgvector and local model downloads. D22–D25 resolve the retrieval provider question. Phase 5 awaits approval. |
+| 2026-12-25 | The user authorized Phase 4, pgvector and local model downloads. D22–D25 resolve the retrieval provider question. At that milestone Phase 5 awaited approval. |
+| 2026-12-25 | The user requested P5. D26–D28 cover matching and clarify the missing definition. Phase 6 remains deferred. |
