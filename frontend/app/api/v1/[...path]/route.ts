@@ -6,14 +6,17 @@ const version = parent + "/versions/" + id;
 const item = "(?:" + parent + "|" + version + ")";
 const job = "jobs/" + id;
 const match = job + "/matches/" + id;
+const plan = "learning/plans/" + id;
+const report = "learning/reports/" + id;
 const allowed: Record<string, RegExp> = {
   GET: new RegExp(
-    "^(?:resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
+    "^(?:" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
   ),
-  PUT: new RegExp("^(?:profile/me|" + version + "/extracted-data|" + job + ")$"),
+  PUT: new RegExp("^(?:" + plan + "/tasks/" + id + "|profile/me|" + version + "/extracted-data|" + job + ")$"),
   DELETE: new RegExp("^(?:" + item + "|" + job + ")$"),
   POST: new RegExp(
-    "^(?:jobs|jobs/pdf|" +
+    "^(?:learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
+      report + "/(?:confirm|priorities)|jobs|jobs/pdf|" +
       job +
       "/(?:analyze|restore)|" +
       match +
@@ -42,7 +45,7 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
   const json =
     request.method === "PUT" ||
     path.startsWith("auth/") ||
-    (request.method === "POST" && path.startsWith("jobs") && !upload);
+    (request.method === "POST" && (path.startsWith("jobs") || path.startsWith("learning/")) && !upload);
   const type = request.headers.get("content-type") || "";
   if (
     (json && !type.startsWith("application/json")) ||

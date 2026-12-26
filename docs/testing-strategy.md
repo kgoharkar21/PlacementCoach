@@ -44,6 +44,14 @@ Run [the local evaluation](../backend/tests/job_eval.py) separately. Measure exa
 
 Run the [Chrome jobs journey](../frontend/account-tests/jobs.spec.ts) with `python -m tests.browser --jobs` after the production build. This separate mode injects the installed local models into the disposable API and gives the browser a five-minute session. Default account mode still tests 25-second expiry. Check the real progress state, category counts, page references, saved confirmation, original report, review and retry with a different exact version, mobile width, access denial and validation errors. Neither live-model command belongs in ordinary model-free CI.
 
+## Phase 6 learning tests
+
+Run [test_learning.py](../backend/tests/test_learning.py) with the standard backend suite. Use generated PDFs, real reviewed P5 matches and isolated PostgreSQL with pgvector, replacing only the model adapters. Check matched suppression, unsupported components of partial matches, explicit missing and each unverified answer against the unchanged report. Exercise required and preferred ordering, multiple parents, cycles, tight budgets, 48 topics, 180 days, duplicate and malformed choices, timestamps, concurrent writes, transaction failure, archived progress, stale approvals, replay, trash, unknown IDs, CSRF, foreign accounts and isolated study citations. Confirm only approved text is indexed. Include full completion and reopening after dismissing all prior tasks.
+
+Run [learning_eval.py](../backend/tests/learning_eval.py) with the local providers. Instrument SQLAlchemy on the async engine and use wall time around TestClient operations, including authentication and synchronous test waiting for background completion. Isolate the planner choice step and record Qwen usage after match setup. Verify two expected skills, a two-week schedule, resource scope, effort limits, one approval and one completion. Reuse the exact fixture after changing the read path. Measure each run separately.
+
+The [live Chrome suite](../frontend/account-tests/jobs.spec.ts) now also exercises anonymous learning access and login through report selection, optional clarification, invalid and valid preferences, draft review, editing, ordering, dismissal, approval, progress, refresh, saved plan navigation and reopening. Inspect desktop and 375 px captures. Run the three browser suites sequentially with the commands in the [README](../README.md#verification-and-migrations).
+
 ## Running and interpreting checks
 
 1. Follow the [setup guide](../README.md#first-time-setup). Use a development database and non-sensitive fixtures. Never stop a shared service or run destructive tests against production.

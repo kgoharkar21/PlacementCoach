@@ -1,5 +1,43 @@
 # CareerPilot AI test results
 
+## Phase 6 results
+
+**26 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, local CPU models and Chrome.** See the [method](testing-strategy.md#phase-6-learning-tests), [file inventory](requirements-traceability.md#phase-6-files), [startup](../README.md#start-the-application) and [verification commands](../README.md#verification-and-migrations). Results apply to the local synthetic workloads only.
+
+### Regression baseline and final checks
+
+The initial checkout included partial learning backend work and an unapplied 0006 migration. The first startup failed under the Windows sandbox and the database was unavailable. After starting the repository cluster the pre-edit backend run passed 74/76. Both timed-out PDF cases passed in isolation. The initial account run passed 7/8 and the health run passed all three assertions with a worker teardown error. The two existing job journeys passed. The health and account reruns passed 3/3 and 8/8. An overlapping browser run found occupied ports. A later Chrome invocation reported ERR_NETWORK_IO_SUSPENDED. The final browser runs below used sequential suites with unchanged time limits.
+
+| Final verification | Result |
+| --- | --- |
+| Backend | 98/98 passed in 105.05 s, including all 76 earlier tests and 22 learning cases. After adding a hostile indexed passage to the resource check, 22/22 learning tests passed again in 29.96 s. |
+| Chrome | 15/15 passed. Live jobs and learning 4/4 in 1.1 min. Accounts and resumes 8/8 in 1.1 min. Health 3/3 in 23.7 s. |
+| Database | Disposable databases passed upgrade to 0006, drift check, downgrade to 0001 and re-upgrade. The local development database was upgraded from 0005 to `0006_learning` with no drift. |
+| Quality | Ruff lint and format passed on 76 files. Mypy passed on 30 configured application files. Pip check, ESLint, production build with TypeScript and standalone TypeScript no-emit passed. |
+| Live regressions | Job Matcher 24/24 fields, 7/7 classifications, 5/5 citations, 7/7 advice templates. RAG calibration 6/6 grounded, 3/3 abstentions. Additional queries 2/3 grounded, 2/2 abstentions. The earlier PostgreSQL paraphrase miss persists. |
+
+### Security and behavior
+
+The [API and service tests](../backend/tests/test_learning.py) use real sessions and migrated PostgreSQL. They check all four labels, explicit missing confirmation, skip and self-report, unchanged history, priority and prerequisite rules, cyclic dependencies, 48 topics, a 180-day schedule, invalid budgets, duplicate titles, unsupported model keys, malformed JSON, failed generation, replay, stale answers and rollback. A duplicate model key originally raised the JD parser’s review exception. The planner now maps it to its own invalid output path before publication.
+
+Anonymous access, foreign reports, plans, tasks, regeneration parents and note isolation, origin denial, unknown IDs, forged progress, priority, status and user IDs, and embedded instructions were exercised. Two competing completion writes at the same revision produced one 200 and one 409. A forced approval commit failure left the original draft unchanged. Added, reordered and dismissed tasks, active rescheduling, empty plans, reopening, archival and trash isolation passed. The browser persisted 1/3 completed (33%) over refresh and navigation, then reopened the task. Inspected the desktop draft and 375 px progress captures.
+
+### Planner evaluation and performance
+
+[Workload](../backend/tests/learning_eval.py) uses one matched synthetic resume and JD with four findings, a Docker partial gap, explicit Rust clarification and one approved Docker note. Each run uses a fresh process, with providers warmed by setup. The two-week, 60-minute daily budget yielded four tasks totaling 70 minutes in both runs. Both Docker tasks cited the owned note. Neither Rust task had a verified reference. One completion produced 25%. Each run made one local Qwen call using 152 prompt and 12 completion tokens. These checks cover structure, source selection and progress. They do not measure real skill acquisition or model accuracy across roles.
+
+| Wall time and SQL statements | Initial | Repeat |
+| --- | ---: | ---: |
+| Gap report | 65.24 ms / 8 | 47.78 ms / 8 |
+| Planner choices | 9508.78 ms | 5278.89 ms |
+| Total generation including TestClient and background graph | 9697.09 ms / 25 | 5437.40 ms / 22 |
+| Plan detail | 55.96 ms / 6 | 36.18 ms / 6 |
+| Complete one task | 46.47 ms / 8 | 50.19 ms / 8 |
+
+The initial graph reread a verified immutable report. The repeat passes only eligible topics from the queue transaction and checks visibility and the answer revision before saving. This removes three SQL statements on the fixture. One execution per version with varying machine load does not establish a latency improvement. No resume reparsing, new JD extraction or model calls for edits. Reads use bounded task sets, paged metadata and bulk citation lookup. Status polling stops on navigation, terminal state, request failure or the attempt cap.
+
+**Limits.** The Phase 5 review and retrieval limitations below still apply. No separate improvements backlog file was found. No change to the matching engine, evidence policy or extraction workflow. Practice activities use bounded templates and a small prerequisite map. A sparse plan can use much less time than the available maximum. Study sources are explicitly approved private notes only. Source membership cannot certify educational quality. Dates use UTC. Local background tasks do not survive a process exit. Full completion event history after reopening, permanent erasure, retained-note downgrade, sustained concurrency, large private libraries, peak memory, model quality on real personal data, non-Chrome browsers, deployment, Docker Compose and remote CI were not verified. P7 and later work has not started.
+
 ## Phase 5 results
 
 **25 December 2026 · Windows x64 · PostgreSQL 17 with pgvector · Python 3.12 · Chrome.** Pre-change checks passed 46 backend tests in 62.45 s, 3 health browser tests in 32.6 s and 8 account and resume tests in 59.2 s. These counts are separate from the following verification.

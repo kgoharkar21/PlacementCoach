@@ -45,6 +45,8 @@ class Indexer:
         )
 
     def status(self, row: Document) -> Status:
+        if row.source_version_id is None:
+            raise unavailable()
         state: IndexState | Literal["reindex_required"] = row.status
         if state == "indexed" and not self.compatible(row):
             state = "reindex_required"
@@ -227,28 +229,7 @@ class Indexer:
                 row.status = "indexed"
                 row.attempt = row.lease_until = None
                 await db.flush()
-                await db.execute(
-                    insert(DocumentChunk),
-                    [
-                        {
-                            "id": s.id,
-                            "user_id": owner,
-                            "document_id": did,
-                            "chunk_index": s.index,
-                            "page_number": s.page_number,
-                            "section": s.section,
-                            "start_offset": s.start,
-                            "end_offset": s.end,
-                            "content": s.text,
-                            "content_hash": s.digest,
-                            "embedding_model": self.model,
-                            "dimensions": self.dim,
-                            "embedding": v,
-                        }
-                        for s, v in zip(spans, embeddings, strict=True)
-                    ],
-                    execution_options={"render_nulls": True},
-                )
+                await self.save_chunks(db, owner, did, spans, embeddings)
                 await db.commit()
             except (PublicError, TimeoutError, SQLAlchemyError, ValueError) as exc:
                 await db.rollback()
@@ -265,3 +246,34 @@ class Indexer:
                     )
                 )
                 await db.commit()
+
+    async def save_chunks(
+        self,
+        db: AsyncSession,
+        owner: UUID,
+        did: UUID,
+        spans: list[Span],
+        embeddings: list[list[float]],
+    ) -> None:
+        await db.execute(
+            insert(DocumentChunk),
+            [
+                {
+                    "id": s.id,
+                    "user_id": owner,
+                    "document_id": did,
+                    "chunk_index": s.index,
+                    "page_number": s.page_number,
+                    "section": s.section,
+                    "start_offset": s.start,
+                    "end_offset": s.end,
+                    "content": s.text,
+                    "content_hash": s.digest,
+                    "embedding_model": self.model,
+                    "dimensions": self.dim,
+                    "embedding": v,
+                }
+                for s, v in zip(spans, embeddings, strict=True)
+            ],
+            execution_options={"render_nulls": True},
+        )

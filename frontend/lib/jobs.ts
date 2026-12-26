@@ -108,7 +108,7 @@ export async function jobRequest<T>(
     body: upload ? data : data ? JSON.stringify(data) : undefined,
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
-      : AbortSignal.timeout(upload ? 90000 : 20000),
+      : AbortSignal.timeout(upload || path === "/learning/materials" ? 90000 : 20000),
   });
   if (response.status === 401) window.location.replace("/login?notice=expired");
   if (!response.ok) {

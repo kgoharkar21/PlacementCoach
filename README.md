@@ -1,10 +1,10 @@
 # CareerPilot AI
 
-CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library and a backend retrieval API for confirmed versions, plus private JD analysis and Job Matcher. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
+CareerPilot AI now supports student accounts, private profiles and a dashboard with a private PDF resume library and a backend retrieval API for confirmed versions, plus private JD analysis, Job Matcher and learning roadmaps. Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) still checks FastAPI and PostgreSQL on load and manual refresh.
 
-## Upgrading from Phases 1–4
+## Upgrading from Phases 1–5
 
-Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations through revision 0005 and restart both servers. No external identity account, API key or email service is required.
+Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations through revision 0006 and restart both servers. No external identity account, API key or email service is required.
 
 ## First-time setup
 
@@ -93,7 +93,7 @@ Open [system status](http://127.0.0.1:3000), [Swagger UI](http://127.0.0.1:8000/
 
 ## Using a student account
 
-Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. The six future tools are labeled **Coming soon**.
+Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. The four future tools are labeled **Coming soon**.
 
 FastAPI Users manages passwords. A persistent, HttpOnly, Secure, SameSite=Lax cookie identifies a PostgreSQL session. Use the same frontend origin throughout the session. Local Chrome tests used `http://127.0.0.1:3000`. Use HTTPS away from the local loopback context. Sign out revokes the current session. Other tabs in the same browser receive an account-change notification.
 
@@ -137,7 +137,7 @@ await rag("query", { query: "Which technical skills are listed?" })
 
 ## Job Matcher
 
-Install the [local providers](#local-retrieval-models) and enable both switches for analysis. The normal backend dependencies include LangGraph. Apply `0005_jobs` as in [startup](#start-the-application). Open [Job Matcher](http://127.0.0.1:3000/jobs) after signing in. Confirm a readable version in the Resume Library and allow indexing to finish. For a legacy version, use [backfill](#verify-retrieval).
+Install the [local providers](#local-retrieval-models) and enable both switches for analysis. The normal backend dependencies include LangGraph. Apply migrations through `0006_learning` as in [startup](#start-the-application). Open [Job Matcher](http://127.0.0.1:3000/jobs) after signing in. Confirm a readable version in the Resume Library and allow indexing to finish. For a legacy version, use [backfill](#verify-retrieval).
 
 Paste a posting or import a text PDF and review the extracted text. The PDF is temporary. Optional URLs stay inert. Save up to 12,000 characters. For reliable extraction use short lines, for example
 
@@ -160,6 +160,22 @@ $env:BROWSER_CHANNEL = "chrome"
 ```
 
 See [job API and limits](docs/architecture.md#job-matcher) and [measurements](docs/test-results.md#phase-5-results). No external job feed, scraping or hiring score is involved.
+
+## Learning roadmap
+
+Use the [existing local models](#local-retrieval-models) and [startup commands](#start-the-application). No additional downloads are needed on this workstation. After a successful [job match](#job-matcher), choose **Review skill gaps** or open [Skill Gap Analyzer](http://127.0.0.1:3000/learning). Choose the exact report and check its source version. You can skip any clarification. Selecting **No, I need to learn it** adds a self-reported gap without changing that match. A partial match suggests practice only for its unsupported parts.
+
+Enter hours per study day, select weekdays and set a target date. Check priorities, optionally approve private text notes for indexing, then generate a draft. Without a suitable note, the task suggests a resource type to look for. These are practice estimates. Review the activities and adjust effort, dates and order before **Accept and save plan**. To add your own exercise, use **Add related task**. Track or reopen work from [Saved plans](http://127.0.0.1:3000/learning?tab=plans). Regeneration requires confirmation. Only approving the replacement archives previous versions for that report. If answers change after generation, generate a fresh draft. Restore a trashed job or resume to see its plans again.
+
+For isolated verification use [the standard commands](#verification-and-migrations) and [live Chrome suite](#job-matcher). The following PowerShell commands from the repository root check the new API and run a synthetic live planner evaluation. Keep PostgreSQL running.
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m pytest -q tests/test_learning.py
+.\.venv\Scripts\python.exe -m tests.learning_eval
+```
+
+See [planning rules and endpoints](docs/architecture.md#learning-roadmap) and [Phase 6 results](docs/test-results.md#phase-6-results).
 
 ## Environment variables
 
@@ -190,14 +206,17 @@ Run the following commands from the root with PostgreSQL running. The backend su
 
 ```powershell
 backend\.venv\Scripts\ruff.exe check backend/app backend/tests backend/migrations scripts
+backend\.venv\Scripts\ruff.exe format --check backend/app backend/tests backend/migrations scripts
 Set-Location backend
+.\.venv\Scripts\python.exe -m mypy
+.\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m alembic current
 .\.venv\Scripts\python.exe -m alembic check
 .\.venv\Scripts\python.exe -m pytest -q
 Set-Location ..
 ```
 
-Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Revision `0005_jobs` adds `job_descriptions`, `job_matches` and exact-version ownership constraints. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
+Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Revision `0005_jobs` adds `job_descriptions`, `job_matches` and exact-version ownership constraints. Revision `0006_learning` adds same-owner learning records and a distinct private study source. Its downgrade requires resolving retained study notes first. Downgrades discard the corresponding database records and do not manage PDF files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
 
 For the browser suite, keep FastAPI and PostgreSQL running. Playwright starts Next.js if needed. From the root, use installed Chrome on Windows.
 
@@ -207,6 +226,7 @@ $env:BROWSER_CHANNEL = "chrome"
 npm.cmd test
 npm.cmd run lint
 npm.cmd run build
+.\node_modules\.bin\tsc.cmd --noEmit
 ```
 
 Alternatively, leave `BROWSER_CHANNEL` unset and run `npx playwright install chromium` once in `frontend`. The tests check the real response, interrupt a request to exercise the error state, retry against FastAPI and check a mobile viewport. Screenshots go under `frontend/test-results`. To serve a production build locally, stop the dev server and run `npm.cmd start` from `frontend`.
@@ -222,6 +242,6 @@ The runner starts an isolated test API and a Next.js production server with a 25
 
 ## Scope and verification limits
 
-Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, tailoring, dedicated skill planning and the career assistant remain unimplemented.
+Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, tailoring, interviews, application tracking and the career assistant remain unimplemented.
 
 See [architecture](docs/architecture.md), [decisions](docs/decisions.md), [traceability and results](docs/requirements-traceability.md) and [implementation order](docs/implementation-roadmap.md).

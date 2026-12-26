@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
 from app.agents.jobs import JobWorkflow
-from app.api.routes import auth, jobs, profile, rag, resumes
+from app.agents.learning import LearningWorkflow
+from app.api.routes import auth, jobs, learning, profile, rag, resumes
 from app.api.routes.health import router
 from app.core.config import Settings, load_settings
 from app.core.errors import configure_errors
@@ -41,6 +42,7 @@ def create_app(
         app.state.indexer = Indexer(
             config, providers or configured(config), app.state.sessions
         )
+        app.state.learning = LearningWorkflow(app.state.indexer)
         app.state.jobs = JobWorkflow(app.state.indexer)
         try:
             yield
@@ -66,6 +68,7 @@ def create_app(
                 "/api/v1/resumes",
                 "/api/v1/rag/",
                 "/api/v1/jobs",
+                "/api/v1/learning",
             )
         ):
             response.headers["Cache-Control"] = "private, no-store"
@@ -85,4 +88,5 @@ def create_app(
     app.include_router(resumes.router, prefix="/api/v1")
     app.include_router(rag.router, prefix="/api/v1")
     app.include_router(jobs.router, prefix="/api/v1")
+    app.include_router(learning.router, prefix="/api/v1")
     return app

@@ -107,6 +107,11 @@ export default async function ReportPage({
           JD revision {job.revision} · {run.filename} · Version {run.version_number} ·{" "}
           <time className="whitespace-nowrap">{run.created_at.slice(0, 10)}</time>
         </p>
+        {result && (
+          <a className="primary" href={"/learning/reports/" + run.id}>
+            Review skill gaps
+          </a>
+        )}
       </header>
       {!run.completed_at ? (
         <Progress run={run} />

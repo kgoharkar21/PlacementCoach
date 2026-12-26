@@ -4,6 +4,14 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
+## Phase 6 decisions · 26 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D29 | The user’s Phase 6 request §§1–3 and 17–18 follows D01 pack order and D26. P6 implements PDF §6.4 and AC-05. | Keep P5 reports immutable. P6 answers are separate, timestamped self-reports. Preserve uncertain results. Exclude credentials, experience duration and education from automatic practice tasks. Update PDF §§16 and 19 in the next revision. |
+| D30 | Phase 6 §§4–5 and 7–11 require reviewed plans and explicit regeneration. Reversible defaults are daily minutes, UTC calendar dates, a 180-day horizon, 48 distinct topics and 100 task rows per plan. | Persist a private draft and use its ID for polling. Confirm a new draft against the latest nonfailed plan. Approving that replacement archives older ready plans for the same report. Archived tasks retain progress. Reopening clears the current completion timestamp. No task event ledger or automatic purge. Document defaults and routes in PDF §§6.4, 9–10. |
+| D31 | Phase 6 §§5–6 and 9 retain D22–D25. Use constrained Qwen choices and deterministic [planning rules](architecture.md#learning-roadmap). | Allow expressly approved private study text through the shared pgvector index. Keep resumes out of study retrieval and all retrieved text out of the planner prompt. Citations establish source membership only. No external library, shared catalogue, new models or paid services. Document the study source and ranking defaults in the next specification revision. |
+
 ## Phase 5 decisions · 25 December 2026
 
 | ID | Decision and source | Consequences |
@@ -104,7 +112,7 @@ A gap records a time-specific self-report. Unverified is inconclusive. Explain e
 | Retrieval and models | See D22–D25 for local pgvector, embeddings and answers. | Production scale, broader evaluation, external knowledge scope and future providers. |
 | Resume and quiz | One ATS-friendly template and five single-answer multiple-choice questions with deterministic grading. | Layout, question format sign-off, insufficient material for five sound questions, retry details in D03 and D08. Free text needs a rubric, evaluation and appeal safeguards first. |
 | Inputs and privacy | Start with PDF source resumes and manually pasted JDs. Flag scans for replacement. Retain raw text privately alongside structured corrections. | Production limits, malware checks, OCR approval, optional JD file, source DOCX, profile history, retention and deletion across files, vectors, derived versions, evidence, conversations and backups. |
-| Planning and practice | Use stated availability. Text mock interviews first. Dashboard deadlines and manual application updates. | Time-budget collection, rubric calibration, exact status transitions, notification permissions and connected model settings. |
+| Planning and practice | Use stated availability. Text mock interviews first. Dashboard deadlines and manual application updates. | Long-term learning preferences, rubric calibration, exact status transitions, notification permissions and connected model settings. |
 | Operations | Docker Compose locally. Candidate hosts are Vercel for web, Render or similar for API and worker, managed PostgreSQL with pgvector including Supabase. | Hosting, cost, region, limits, backups, monitoring, rate limits and recovery targets. Verify before deployment. No paid service selected. |
 
 ## Deferred scope
@@ -120,4 +128,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-24 | Phase 2 implemented the approved local identity provider, requested profile fields and initial authenticated dashboard. |
 | 2026-12-24 | Phase 3 adds private source management, deterministic extraction and reversible trash under D18–D21. |
 | 2026-12-25 | The user authorized Phase 4, pgvector and local model downloads. D22–D25 resolve the retrieval provider question. At that milestone Phase 5 awaited approval. |
-| 2026-12-25 | The user requested P5. D26–D28 cover matching and clarify the missing definition. Phase 6 remains deferred. |
+| 2026-12-25 | The user requested P5. D26–D28 cover matching and clarify the missing definition. At that milestone Phase 6 was deferred. |
+| 2026-12-26 | The user requested P6. D29–D31 cover learning. P7 awaits approval. |

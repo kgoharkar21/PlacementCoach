@@ -2,7 +2,7 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 5 Job Matcher (P5, PDF phase 3).** The [job analysis workflow](architecture.md#job-matcher) consumes the Phase 4 index. See the [local test record](test-results.md#phase-5-results). The dedicated gap workflow and learning plan remain deferred to P6, pending explicit approval.
+**Current milestone — Phase 6 learning roadmap (P6, PDF phase 7).** F13–F14 use saved P5 reports and the shared P4 index. See [planning and progress](architecture.md#learning-roadmap) and [local evidence](test-results.md#phase-6-results). P7 tailoring and quiz, interviews, applications and the assistant are not started. The separate redesign remains deferred. Wait for explicit authorization before P7.
 
 ## Sequence and dependencies
 
@@ -30,7 +30,7 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 | --- | --- | --- |
 | P1–P2 | Document provider defaults, migration tooling, session validation, database permissions and private storage boundary. | Mistaking a recommendation for approval or allowing one student to access another's data. |
 | P3–P4 | D18–D25 cover retention, scope and local models. Reassess permanent retention and limits before production. Test correction, re-indexing and deletion. | Stale evidence, surviving private chunks or untrusted instructions influencing tools. |
-| P5–P6 | D26 fixes the four labels and counts. Time budget and prerequisites belong to P6. | Unsupported claims about ability, hiring odds or study time. |
+| P5–P6 | D26 fixes the four labels and counts. D29–D31 cover planning inputs, approval, priorities and study material. | Unsupported claims about ability, hiring odds or study time. |
 | P7 | Fix version identity, old-version policy, answer format, retry behavior and handling of insufficient evidence. Inspect every claim and authorization join. | Fabrication, unstable quiz keys, accidental grants and copied entitlements. |
 | P8–P10 | Validate rubrics, authorized tools, conversation scope and confirmation behavior. | Misleading feedback, data leakage or unapproved updates. |
 | P11 | Check deployment limits, backup recovery, rate and token budgets, redaction and user deletion. | Production data loss, uncontrolled cost or exposure of personal information. |
@@ -44,4 +44,4 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 5. **Staging.** Build Docker environments, configure protected credentials and allowed origins, exercise production migrations, private storage, backup and restore, deploy web/API/worker, verify HTTPS, health, logs and error monitoring. Record deployment and recovery steps.
 6. **Handoff.** Require passing AC-01 through AC-18 and relevant security and regression tests before production. Update the README, environment reference, deployment guide and traceability. Report file changes, commands, test outcomes, known issues and unfinished items. Do not substitute fake responses for working integrations.
 
-The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 through AC-04 passed on local fixtures. AC-01 and AC-18 remain partial across the product. Other product cases are pending.
+The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 through AC-05 passed on local fixtures. AC-01 and AC-18 remain partial across the product. Other product cases are pending.

@@ -148,12 +148,17 @@ class Document(Base):
             name="document_state",
         ),
         CheckConstraint("dimensions BETWEEN 1 AND 16000", name="document_dimension"),
+        CheckConstraint(
+            "(source_type='resume' AND source_version_id IS NOT NULL AND study_title IS NULL) OR (source_type='study' AND source_version_id IS NULL AND study_title IS NOT NULL)",
+            name="document_origin",
+        ),
         Index("ix_document_scope", "user_id", "status", "source_type"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
     source_type: Mapped[str] = mapped_column(String(32))
-    source_version_id: Mapped[UUID]
+    source_version_id: Mapped[UUID | None]
+    study_title: Mapped[str | None] = mapped_column(String(180))
     content_hash: Mapped[str] = mapped_column(String(64))
     ingestion_version: Mapped[str] = mapped_column(String(128))
     embedding_model: Mapped[str] = mapped_column(String(200))
@@ -246,6 +251,7 @@ class JobMatch(Base):
                 "resume_versions.user_id",
             ],
         ),
+        UniqueConstraint("id", "user_id", name="uq_match_owner"),
         UniqueConstraint("user_id", "request_id", name="uq_run_request"),
         Index("ix_job_history", "user_id", "job_id", "created_at"),
         Index("ix_match_source", "user_id", "resume_version_id"),
@@ -276,3 +282,110 @@ class JobMatch(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SkillGap(Base):
+    """Append-only student answers. Evidence stays on the immutable match."""
+
+    __tablename__ = "skill_gaps"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["job_match_id", "user_id"], ["job_matches.id", "job_matches.user_id"]
+        ),
+        Index("ix_gap_latest", "user_id", "job_match_id", "requirement_id", "id"),
+        CheckConstraint("answer IN ('have','learn','unsure')", name="gap_answer"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID]
+    job_match_id: Mapped[UUID]
+    requirement_id: Mapped[str] = mapped_column(String(32))
+    answer: Mapped[str] = mapped_column(String(12))
+    source: Mapped[str] = mapped_column(String(24), default="student clarification")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class LearningPlan(Base):
+    __tablename__ = "learning_plans"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["job_match_id", "user_id"], ["job_matches.id", "job_matches.user_id"]
+        ),
+        UniqueConstraint("id", "user_id", name="uq_plan_owner"),
+        UniqueConstraint("id", "job_match_id", "user_id", name="uq_plan_source"),
+        ForeignKeyConstraint(
+            ["parent_id", "job_match_id", "user_id"],
+            [
+                "learning_plans.id",
+                "learning_plans.job_match_id",
+                "learning_plans.user_id",
+            ],
+            name="fk_plan_parent",
+        ),
+        UniqueConstraint("user_id", "request_id", name="uq_plan_request"),
+        Index("ix_plan_library", "user_id", "created_at"),
+        Index("ix_plan_match", "user_id", "job_match_id", "created_at"),
+        CheckConstraint(
+            "status IN ('draft','active','completed','archived')", name="plan_status"
+        ),
+        CheckConstraint(
+            "stage IN ('queued','analyzing','retrieving','planning','validating','ready','failed')",
+            name="plan_stage",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID]
+    job_match_id: Mapped[UUID]
+    parent_id: Mapped[UUID | None]
+    request_id: Mapped[UUID]
+    clarification_id: Mapped[int]
+    preferences: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    stage: Mapped[str] = mapped_column(String(16), default="queued")
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    revision: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LearningTask(Base):
+    __tablename__ = "learning_tasks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["plan_id", "user_id"], ["learning_plans.id", "learning_plans.user_id"]
+        ),
+        UniqueConstraint(
+            "user_id",
+            "plan_id",
+            "position",
+            name="uq_task_position",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        CheckConstraint(
+            "status IN ('not_started','in_progress','completed','dismissed')",
+            name="task_status",
+        ),
+        CheckConstraint(
+            "(status='completed') = (completed_at IS NOT NULL)", name="task_completion"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID]
+    plan_id: Mapped[UUID]
+    position: Mapped[int]
+    details: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), default="not_started")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

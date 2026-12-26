@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Phase 5 local implementation.** See [Phase 5 checks](test-results.md#phase-5-results) and [decisions D26–D28](decisions.md). F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Broader sources, the Career Assistant and F13–F27 remain unbuilt. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
+**Phase 6 local implementation.** See [learning evidence](test-results.md#phase-6-results) and [D29–D31](decisions.md). See [Phase 5 checks](test-results.md#phase-5-results) and [decisions D26–D28](decisions.md). F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Private study text is supported. Shared sources and F15–F27 remain unbuilt. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -13,17 +13,17 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Verified locally · Compose and CI unrun |
 | F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Verified locally · FastAPI Users |
 | F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Phase 2 fields verified · matching snapshots supported for confirmed skills and education · broader fields pending |
-| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · Job Matcher available · six upcoming modules, activity and settings pending |
+| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · Job Matcher available · learning links available · four upcoming modules, activity and settings pending |
 | F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Verified locally · owner-only uploads, listing, preview and version history |
 | F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Verified locally · deterministic baseline and explicit review, no OCR or live AI |
 | F07 | §§9.2, 13 · P3 | Pack + D18 | Replace or delete a source. Retain sources until a permanent policy is approved. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Source and version trash hides retained evidence, restoration tested · permanent erasure pending |
-| F08 | §§7–8 · P3–P4 | Core | Share one ingestion pipeline for resumes, JDs, interview material, learning and approved career documents. Normalize safely, overlap chunks, preserve metadata, embed and persist vectors with readiness and owner. Verify re-embedding after a model change. | Verified for resume originals and explicit re-indexing · integrations for future source types pending |
+| F08 | §§7–8 · P3–P4 | Core | Share one ingestion pipeline for resumes, JDs, interview material, learning and approved career documents. Normalize safely, overlap chunks, preserve metadata, embed and persist vectors with readiness and owner. Verify re-embedding after a model change. | Verified for resume originals, explicit resume re-indexing and private study text · integrations for future source types pending |
 | F09 | §§8, 13 · P4 | Core | Apply document access and metadata filters before semantic ranking. Build grounded context with valid source IDs, page and section. Test relevance, irrelevant results, missing evidence, incorrect citations, embedded instructions and cross-user isolation. | Local exact search, pre-ranking isolation, relevance, context and citations tested · quality limits recorded |
 | F10 | §§4, 6.3 · P5 | Core | Paste and save a JD with optional company, role, location and URL. Extract title, summary, responsibilities, required and preferred skills, technical criteria, experience, education and keywords. Show incomplete fields for correction. JD file upload is optional. | Local JD CRUD, revision history, reviewed PDF import and constrained extraction · complex descriptions may require editing |
 | F11 | §§6.3, 14, 19 · P5 | Core + D26 | Compare the selected resume and profile against every requirement. Preserve matched, partial, missing and unverified with evidence or reasons. Show relevant projects, experience, qualifications, gaps and next actions. Save input revisions. No inference of inability from absence. See D05. | Local exact-version matching and explicit gap confirmation · see D26–D28 |
 | F12 | §§0, 6.3 · P5 | Pack | If a percentage is used, publish and test its calculation. Explain limitations. No ATS, shortlisting or hiring guarantees. | Counts only · no score or probability |
-| F13 | §§6.4, 7 · P6 | Core | Rank demonstrated, partial and outstanding requirements using importance, prerequisites and stated availability. Build a time-bounded roadmap with weekly milestones, daily or scheduled tasks, topics, objectives, resources, effort, exercises, suggested projects and completion criteria. | Unbuilt |
-| F14 | §§4, 6.4 · P6 | Core + Pack | Let the student accept, edit, reorder or dismiss tasks before saving. Update due dates, status, completion time and progress. Regenerate only with approval. Verify persistence and user isolation. | Unbuilt |
+| F13 | §§6.4, 7 · P6 | Core | Rank demonstrated, partial and outstanding requirements using importance, prerequisites and stated availability. Build a time-bounded roadmap with weekly milestones, daily or scheduled tasks, topics, objectives, resources, effort, exercises, suggested projects and completion criteria. | Verified locally · bounded Qwen activities and approved private notes · D29–D31 |
+| F14 | §§4, 6.4 · P6 | Core + Pack | Let the student accept, edit, reorder or dismiss tasks before saving. Update due dates, status, completion time and progress. Regenerate only with approval. Verify persistence and user isolation. | Verified locally · versioned drafts, progress and isolation |
 | F15 | §§6.5, 7, 11 · P7 | Core + Pack | Run the LangGraph tailoring workflow from one existing source, analyzed JD and reviewed profile. Reorder relevant projects and skills, improve clarity and use accurate JD wording in ATS-friendly output. | Unbuilt |
 | F16 | §§8, 11, 14 · P7 | Core | Map every claim to supported facts or approved corrections. Detect added skills, stacks, false roles, employers, internships, projects, achievements, metrics, dates, degrees and certifications. Block preview until removed or corrected and revalidated. Show unsupported requirements as gaps. | Unbuilt |
 | F17 | §§6.5, 9, 11 · P7 | Core | Persist immutable version ID and number, source and JD IDs, profile snapshot, structured content, hash, evidence, validation report, generation time, private export references and unlock state. Editing or regeneration starts a new locked version and quiz. | Unbuilt |
@@ -42,17 +42,74 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 
 | ID | Source | Verification target | Status |
 | --- | --- | --- | --- |
-| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · desktop and mobile account, library and Job Matcher flows |
-| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped JD history, 202 run status, validation, retries and migrations |
-| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded P5 graph with run IDs, expiry and safe failures · wider workflows pending |
-| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · JD, report, version, document and session isolation tested · RLS and future resources pending |
+| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · desktop and mobile account, library, Job Matcher and learning flows |
+| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped learning and JD history, 202 run status, validation, retries and migrations |
+| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded P5 and P6 graphs with run IDs, expiry and safe failures · wider workflows pending |
+| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · JD, report, version, document, plan, task and session isolation tested · RLS and future resources pending |
 | S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · local-only inference, injection cases, private storage, no-store and trash tested |
-| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Local matching and retrieval evaluations · release verification pending |
+| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Local learning, matching and retrieval evaluations · release verification pending |
 | S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 6 verification
+
+The user’s 26 December Phase 6 request implements F13–F14 and AC-05 in pack order. Keep the D26 evidence rules, new D29–D31 clarification and plan decisions and updated study scope for F08–F09. F04 and S01–S06 have partial product coverage. Revise PDF §§6.4, 8–10, 16 and 19 as recorded in [decisions](decisions.md). The source PDF is unchanged. See [API and lifecycle](architecture.md#learning-roadmap), [test methodology](testing-strategy.md#phase-6-learning-tests) and [results](test-results.md#phase-6-results). P7 and later phases have not started.
+
+## Phase 6 files
+
+Relative to the Phase 5 Git commit. The checkout already contained partial work in the models, ingestion, mypy settings, migration 0006, study retrieval, learning repository and schema, gaps, planner and roadmap services. These were retained and extended or formatted.
+
+New paths (20)
+
+```text
+backend/app/agents/learning.py
+backend/app/api/routes/learning.py
+backend/app/rag/study.py
+backend/app/repositories/learning.py
+backend/app/schemas/learning.py
+backend/app/services/gaps.py
+backend/app/services/planner.py
+backend/app/services/roadmap.py
+backend/migrations/versions/0006_learning_roadmap.py
+backend/tests/learning_eval.py
+backend/tests/test_learning.py
+frontend/app/(student)/learning/error.tsx
+frontend/app/(student)/learning/loading.tsx
+frontend/app/(student)/learning/not-found.tsx
+frontend/app/(student)/learning/page.tsx
+frontend/app/(student)/learning/plans/[id]/page.tsx
+frontend/app/(student)/learning/reports/[id]/page.tsx
+frontend/components/learning/gaps.tsx
+frontend/components/learning/plan.tsx
+frontend/lib/learning.ts
+```
+
+Modified paths (19)
+
+```text
+README.md
+backend/app/main.py
+backend/app/models/__init__.py
+backend/app/rag/ingest.py
+backend/mypy.ini
+docs/architecture.md
+docs/decisions.md
+docs/implementation-roadmap.md
+docs/requirements-traceability.md
+docs/test-results.md
+docs/testing-strategy.md
+frontend/account-tests/accounts.spec.ts
+frontend/account-tests/jobs.spec.ts
+frontend/app/(student)/dashboard/page.tsx
+frontend/app/(student)/jobs/[jobId]/analysis/[matchId]/page.tsx
+frontend/app/api/v1/[...path]/route.ts
+frontend/components/student-nav.tsx
+frontend/lib/jobs.ts
+frontend/lib/server-api.ts
+```
 
 ## Phase 5 verification
 
-The user's 25 December Phase 5 request resolves D05 for F11. Update PDF §19 to reserve missing for established gaps. Unsupported stays unverified. F10–F12 use the job-specific [contract](architecture.md#job-matcher) under D26–D28. See [testing methodology](testing-strategy.md#phase-5-matching-tests) and [execution evidence](test-results.md#phase-5-results). The PDF remains unchanged. P6 has no implementation approval.
+The user's 25 December Phase 5 request resolves D05 for F11. Update PDF §19 to reserve missing for established gaps. Unsupported stays unverified. F10–F12 use the job-specific [contract](architecture.md#job-matcher) under D26–D28. See [testing methodology](testing-strategy.md#phase-5-matching-tests) and [execution evidence](test-results.md#phase-5-results). The PDF remains unchanged. P6 was authorized separately on 26 December.
 
 ## Phase 5 files
 
@@ -335,7 +392,7 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 | AC-02 | F05–F06 | Valid PDF parsed and visible only to owner. | Passed locally · synthetic text PDF, owner and foreign-user checks |
 | AC-03 | F10 | Pasted JD yields responsibilities and required/preferred skills. | Passed locally on labeled fixtures · see extraction limits |
 | AC-04 | F11 | Every requirement labeled with evidence or an explanation. | Passed locally on synthetic cases including partial and explicit confirmation |
-| AC-05 | F13–F14 | Review a plan and persist task completion. | Not run |
+| AC-05 | F13–F14 | Review a plan and persist task completion. | Passed locally · [API and live Chrome](test-results.md#phase-6-results) |
 | AC-06 | F15, F17 | Tailored version uses selected resume and JD. | Not run |
 | AC-07 | F16 | Validator detects unsupported claims and prevents fabrication. | Not run |
 | AC-08 | F18, F21 | Preview accessible, export denied before pass. | Not run |
@@ -348,7 +405,7 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 | AC-15 | F22–F23 | Answers persist and feedback follows rubric. | Not run |
 | AC-16 | F24–F25 | Owner creates, updates and views applications and events. | Not run |
 | AC-17 | F26–F27 | Private retrieval scoped and used sources cited. | Not run |
-| AC-18 | S03 | Long workflows expose run ID, state and safe errors. | Partial · Job Matcher tested, later workflows pending |
+| AC-18 | S03 | Long workflows expose run ID, state and safe errors. | Partial · Job Matcher and learning tested, later workflows pending |
 
 ## Quiz matrix
 

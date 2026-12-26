@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1–5 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–6 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -39,7 +39,7 @@ Alembic shares the configured PostgreSQL database and declarative registry. The 
 
 **Completion.** Name, identity email, college, degree, branch, graduation year, skills, interests, target roles and locations have equal weight. Each nonempty field contributes 10 percentage points. Phone is excluded. Completion does not gate access. The UI accepts comma-separated lists and submits changed fields. First login opens optional profile setup. Subsequent logins open the dashboard.
 
-The library, retrieval and Job Matcher sections describe implemented flows. Future modules are design guidance.
+The library, retrieval, Job Matcher and learning sections describe implemented flows. Future modules are design guidance.
 
 ## Private resume library
 
@@ -150,7 +150,7 @@ Use consistent responsive components, spacing, typography and colors. Provide ke
 
 ## Backend contract
 
-The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. See Learning roadmap for implemented P6 operations. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
 
 | Group | Suggested operations | Responsibility |
 | --- | --- | --- |
@@ -202,7 +202,7 @@ The field descriptions include workflow needs beyond the sample columns. Propose
 
 ## Shared retrieval
 
-The [RAG package](../backend/app/rag/ingest.py) uses dependency injection for `EmbeddingProvider.embed_documents`, `embed_query` and `LLMProvider.generate_answer`. The [local adapters](../backend/app/rag/local.py) lazily load approved weights. Only the resume source exists. Profile and correction facts stay in relational storage. No new UI or third-party document store is involved.
+The [RAG package](../backend/app/rag/ingest.py) uses dependency injection for `EmbeddingProvider.embed_documents`, `embed_query` and `LLMProvider.generate_answer`. The [local adapters](../backend/app/rag/local.py) lazily load approved weights. Resume and approved private study sources have separate retrieval scopes. Profile and correction facts stay in relational storage. No new UI or third-party document store is involved.
 
 ### Ingestion and lifecycle
 
@@ -250,7 +250,7 @@ The [router](../backend/app/api/routes/jobs.py) uses [typed contracts](../backen
 | GET | `/{jid}/matches`, `/{jid}/matches/{mid}`, `/{jid}/matches/{mid}/status` | Paginated metadata, detailed snapshot and report, or lightweight run status and safe error code. |
 | POST | `/{jid}/matches/{mid}/confirm-missing` | Require `confirm=true`, `requirement_id` on a partial or unverified finding and a new UUID `request_id`. 201 with a new report reference. The prior result stays unchanged. |
 
-[Revision 0005](../backend/migrations/versions/0005_jobs_jobs.py) creates owner-indexed `job_descriptions` and `job_matches`. Composite FKs bind owner, JD, resume and version. Unique request keys are owner-scoped. A match row is also the run record. It stores JD revision, exact input JSONB, filename, version number, analysis version, selected fact snapshot, confirmation times, stage, safe error and timestamps. Only a completed run has result JSONB. The [repository](../backend/app/repositories/jobs.py) excludes JSONB and page text from lists and status reads. Confirmation reports copy the same inputs. Restoring trash restores access. No permanent purge or downstream planning tables.
+[Revision 0005](../backend/migrations/versions/0005_jobs_jobs.py) creates owner-indexed `job_descriptions` and `job_matches`. Composite FKs bind owner, JD, resume and version. Unique request keys are owner-scoped. A match row is also the run record. It stores JD revision, exact input JSONB, filename, version number, analysis version, selected fact snapshot, confirmation times, stage, safe error and timestamps. Only a completed run has result JSONB. The [repository](../backend/app/repositories/jobs.py) excludes JSONB and page text from lists and status reads. Confirmation reports copy the same inputs. Restoring trash restores access. The P6 tables reference these reports. There is no permanent purge.
 
 ### Graph and evidence rules
 
@@ -259,6 +259,43 @@ The [router](../backend/app/api/routes/jobs.py) uses [typed contracts](../backen
 3. **Retrieving.** The shared [ranking service](../backend/app/rag/retrieval.py) batches distinct category and requirement queries in groups of 16 using symmetric MiniLM. One materialized candidate set restricts active owner, parent, exact version UUID and compatible indexed documents before exact pgvector ordering. Each query uses the configured top-k, metric and floor. The context filter excludes suspicious or oversized hits. No PDF reread, reindexing, answer generation or model access to student records.
 4. **Matching.** The [engine](../backend/app/services/matching.py) compares explicit phrases and limited aliases against typed, reviewed facts. It prefers semantically retrieved source support, then relevant projects and experience. A reviewed fact can support a result without a vector hit. A hit alone cannot. Match all explicit parts for matched, some for partial, and use unverified when ambiguous or unsupported. Missing requires the separate student action in D26. No duration calculation from dates, equivalence inference, numerical score or hiring forecast. Recommendations depend on the classification.
 5. **Validating and saving.** Check one finding per requirement and source membership. Recheck active source, confirmation timestamp, index and fact identity. Verify cited IDs, page, section, offsets and unchanged text against scoped chunks in bulk. Corrections and profile fields cite their snapshot key only. Commit the validated result and terminal state together. On history reads suppress PDF references that no longer validate. History reports the facts as originally reviewed, even if later corrected. Failed runs expose only safe status and input context.
+
+## Learning roadmap
+
+P6 covers F13–F14 and AC-05. Open `/learning` for completed reports, `/learning?tab=plans` for drafts and history, `/learning/reports/[id]` to clarify and generate and `/learning/plans/[id]` for review, tracking and status. Each listing reads ten metadata records at a time. Job Matcher links directly to its selected report. All server reads forward the session cookie. The browser proxy allowlists writes and status reads.
+
+### Learning API
+
+The [router](../backend/app/api/routes/learning.py) uses [Pydantic contracts](../backend/app/schemas/learning.py), FastAPI Users, private no-store responses and origin and custom-header checks for writes. Routes are relative to `/api/v1/learning`. Invalid sessions return 401, bad mutation origins 403, hidden or foreign records 404, stale inputs 409 and invalid data or budgets 422.
+
+| Operation | Behavior |
+| --- | --- |
+| GET `/reports`, GET `/reports/{mid}` | Paginate saved completed matches or resolve one analysis with original findings, authorized citations, latest answers, preliminary priorities and the latest nonfailed plan ID. |
+| POST `/reports/{mid}/confirm` | Append a changed answer for an unverified requirement. Supply `requirement_id` and `answer` of `have`, `learn` or `unsure`. Return the updated analysis. |
+| POST `/reports/{mid}/priorities` | Validate goal, minutes per study day, weekdays (Monday 0 through Sunday 6), start and target dates. Preview ordered topics without a model call. |
+| POST `/materials` | Index approved private study text with title and `approved=true`. Return up to 20 recent compatible titles. |
+| POST `/plans` | Supply UUID `request_id`, `job_match_id`, `clarification_id` and `preferences` from the review form. Regeneration also requires the latest `parent_id` and `confirm_regeneration=true`. Return 202, plan ID and status Location. Repeating the same key and inputs returns the run. |
+| GET `/plans`, `/plans/{pid}/status`, `/plans/{pid}` | Paginated history, lightweight run metadata, or a full roadmap with source, weekly milestones, task status, dismissed items and derived progress. |
+| POST `/plans/{pid}/tasks` | Add a student exercise with `related_task_id`, `fields` (title, description, minutes, due) and `criteria`. Return 201 and revised detail. |
+| PUT `/plans/{pid}/tasks/{tid}` | Submit `fields` or an `action` of up, down, dismiss, start, complete or reopen. Return revised detail. |
+| POST `/plans/{pid}/approve` | Accept the current nonempty draft. Require `replace=true` for a new version. Return the active plan. |
+
+### From evidence to activities
+
+1. The [analyzer](../backend/app/services/gaps.py) reads the immutable Phase 5 result with its exact JD, resume version and reviewed facts, including only previously opted-in profile evidence. Use the report role or first profile target as an editable goal. Reuse the matching criteria and evidence predicates to remove supported components, deduplicate canonical topics and exclude matched skills. Partial matches suggest only unsupported components. Keep unverified items out unless the student chooses learn. A have answer is a self-report, never new reviewed evidence. Preserve P5 confirmed missing and exclude already demonstrated components. Education, experience and certification remain visible but outside practice scheduling.
+2. Required, unspecified and preferred contribute 6, 3 and 0 points. Add 2 for confirmed gaps or 1 for partial, 1 for an exact normalized topic in the goal, 2 if another selected topic depends on it and 1 for required topics if total available minutes are below 60 times topic count. High starts at 7 and medium at 4. Use low otherwise. Before time entry omit the scarce-time point. A heap chooses the highest scoring available topic, breaking ties by normalized name. Kahn’s algorithm rejects cycles. Only exact available edges in `REQUIRES` apply, including JavaScript before React or TypeScript, Python before pandas, Django or Flask and SQL before SQL joins. Never add a missing prerequisite to the report.
+3. The [repository](../backend/app/repositories/learning.py) serializes starts per student and validates answers and budget. The [LangGraph workflow](../backend/app/agents/learning.py) takes the short eligible topic list, owner and plan summary. It checks source visibility, computes priorities and prerequisite order, retrieves study references, plans and validates. It rechecks the visible report and answer revision before atomic draft publication. No JD extraction, PDF parsing, hosted tracing or document text in graph state. One running plan per student, two process slots, six-step recursion limit, 240-second timeout, five-minute expiry on access or new work, sanitized failures and polling during generation. Restart interrupted work with a new request key. Native inference may outlive a timeout.
+4. [Study retrieval](../backend/app/rag/study.py) uses expressly approved private text (40–6000 characters), the shared chunker, MiniLM, model and index compatibility, exact pgvector ranking and existing threshold. Both owner checks and the study-only filter precede ranking in a materialized query. Skip embedding without study sources. Batch up to 16 skills, check three candidates per topic and require the normalized topic in a passage. Reject known injection markers, keep retrieved text out of the model and resolve accessible references again in bulk on reads. A citation shows the note title, excerpt, document and chunk IDs. No independently vetted course library exists. On a miss show an unverified resource type and topic.
+5. The [planner](../backend/app/services/planner.py) passes up to eight numbered topics per local Qwen call, with goal, priority, dependencies and time. The existing 4096-token adapter constrains keys and activity labels. Validate exact coverage and reject duplicate keys, malformed output and unknown labels. Each call has a 65-second timeout with one retry for explicit transient errors. Code expands explain, exercise, debug and project into 15, 30, 45 and 60 minute activities with objectives, examples and completion checks. Select a smaller activity when necessary. Require at least 15 minutes per initial topic. This baseline estimates practice effort, never mastery.
+6. Use 15–480 minutes per selected day for 1–180 inclusive UTC dates, starting today or later. Cap topics at 48. Allocate initial practice in dependency order, add a recall round when each task can have its own day and rotate additional exercises for longer schedules. Reserve one date per available week before distributing remaining tasks. Divide shared days into equal maximum allowances. A week starts every seven days from the chosen start. Derive its objective, covered skills, expected outcome and tasks from the current schedule.
+
+### Review and persistence
+
+[Migration 0006](../backend/migrations/versions/0006_learning_roadmap.py) adds indexed, owner-bound `skill_gaps` (append-only answers with source and time), `learning_plans` (parent in the same match, request key, preferences, revision, approval and run state) and `learning_tasks` (ordered validated JSONB details, timestamps, state and completion time). It extends documents with a mutually exclusive study origin. Original classifications and evidence stay in job matches. Restore hidden jobs and resume versions to recover access. No purge. The downgrade to 0005 cannot represent retained study notes and fails if any exist.
+
+Every task write and approval includes the observed plan revision. Lock the authorized plan, check the task belongs to it, validate the schedule and commit all changes together. Drafts allow up to 100 rows including dismissals. A reorder exchanges adjacent slots, date edits sort stably and the [validator](../backend/app/services/roadmap.py) checks unique active titles, prerequisites, dates and daily totals. Dismissed rows remain outside the schedule. Only the latest eligible draft with unchanged answers can be approved. Replacing a plan archives older ready versions for the report. They remain read-only with their tasks and timestamps. A new draft starts from the current analysis, so previously dismissed topics can reappear only after deliberate regeneration.
+
+Active tasks can start, complete directly or after starting, reopen to not started and change pending dates. Completing the last task completes the plan. Reopening clears its current completion timestamp and reactivates the plan. Weekly and overall percentages are the integer floor of 100 times completed divided by all nondismissed tasks, or zero when empty. The server also derives counts, total minutes and overdue items. No client progress field is accepted.
 
 ## Evidence and retrieval
 
