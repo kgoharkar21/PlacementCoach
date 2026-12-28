@@ -1,5 +1,46 @@
 # CareerPilot AI test results
 
+## Phase 7 results
+
+**28 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, Next.js 16.5.3 and local CPU inference.** See the [test design](testing-strategy.md#phase-7-tailoring-tests), [changed paths](requirements-traceability.md#phase-7-files), [score matrix](requirements-traceability.md#quiz-matrix) and [commands](../README.md#verification-and-migrations). The working tree included a partial P7 implementation. All results here are from this review using synthetic documents.
+
+### Local checks
+
+| Check | Observed result |
+| --- | --- |
+| Backend | `python -m pytest -q --tb=short --durations=5` passed 120/120 in 186.68 s. This includes 98 earlier-phase cases and 22 P7 cases. After adding direct checks on stored answers and grants, source trash and recovery, and question correctness, `python -m pytest -q tests/test_tailor.py --tb=short` passed 22/22 in 60.14 s. |
+| Schema | `alembic current` already reported `0007_tailor` on the development database. `alembic check` found no drift. The disposable loopback PostgreSQL fixture upgraded to head, checked drift, downgraded to 0001 and upgraded again. |
+| Quality | Ruff lint and format passed on 86 Python files. Mypy passed on 38 configured source files. Pip check found no broken requirements. ESLint, production build with TypeScript and standalone `tsc --noEmit` passed. |
+| Browser | 16/16 passed in Chrome. `npm.cmd test` passed 3/3 health cases in 29.8 s. `python -m tests.browser` passed 8/8 account and resume cases in 1.0 min. `python -m tests.browser --jobs` passed 5/5 live jobs, learning and tailoring cases in 2.4 min. The P7 journey took 1.2 min. |
+| Visual inspection | Reviewed the desktop preview, 375 px quiz and a Poppler rendering of a one-page synthetic 32-field export. Both export formats passed text round trips. No native Word layout check. |
+| Earlier live evaluations | `python -m tests.job_eval` returned 24/24 fields, 7/7 classifications, 5/5 citations and 7/7 advice templates. `python -m tests.learning_eval` passed with two weeks, four tasks, 70 minutes, two citations and 25% after completion. `python -m tests.rag_eval` grounded 6/6 and abstained on 3/3 unsupported cases. The `--holdout` run grounded 2/3 and abstained on 2/2 unsupported cases. The known PostgreSQL paraphrase miss remains. These results match the earlier fixtures. |
+| Documentation | Checked 219 local Markdown links, all 41 inventory paths against Git status, F01–F27, S01–S07, AC-01–AC-18, all six score rows and `git diff --check`. |
+
+### Factuality and security
+
+Three new tests initially reproduced publication after a lost index, publication with a modified source inconsistent with the saved facts, and an uncaught private grading schema error. The repository now compares reviewed facts before inference, locks the indexed revision at publication and returns a safe 503 on malformed grading data. Those cases and the two-call transient failure budget passed on rerun. Forced validation, PDF, DOCX, storage and transaction failures did not expose unvalidated content or create grants. Fields, dates, metrics, skills, record keys, achievements and role or qualification substitutions were checked against the reviewed catalog. Other resumes and subsequent profile changes did not supply facts.
+
+The backend tested all six scores independently on fresh versions, both formats before and after each submission, duplicate and unrelated answers, fake scores and flags, guessing paths, wrong origins, foreign and anonymous requests, missing and modified objects, replay, immutability and version isolation. Four concurrent passes produced four attempts and one grant. A subsequent failure retained that grant. At 30 accepted attempts within a minute another new request returned 429. The API enforces the rolling window without a lifetime limit. The public quiz projection contained only questions, choices and their IDs. A text scan found no private key field names or writer instruction marker in frontend application code or the generated static and server bundles.
+
+The initial lint check caught an internal anchor on the unavailable version screen. Switched to Next.js Link and reran lint and build. The first live browser run passed the tailoring journey but a previous matching test submitted during cold indexing. The test now retries the saved job only on a genuine `index_pending` response. The quiz journey derives selections from visible preview and match text, checks native required inputs, fails at 3/5, passes at 4/5, downloads both files, revisits attempt history and verifies fresh locks after regeneration and editing.
+
+### Tailoring performance
+
+Ran `python -m tests.tailor_eval` before and after the review. One uploaded PDF, four reviewed fields, four findings, local MiniLM-L6-v2 and Qwen2.5 1.5B Q4_K_M warmed by setup. Each run used one constrained writing call, no new embedding or matching calls, and 27 completion tokens. The prompt grew from 130 to 154 tokens to supply linked JD criteria. The generation measurement includes TestClient waiting for the graph and private exports. It is not the HTTP 202 acknowledgement time.
+
+| Operation | Initial ms / SQL | Repeat ms / SQL | Repeat after build ms / SQL |
+| --- | ---: | ---: | ---: |
+| Generate and publish | 3574.90 / 21 | 10543.60 / 21 | 8962.22 / 21 |
+| Preview | 27.28 / 4 | 47.42 / 4 | 41.39 / 4 |
+| Quiz | 15.71 / 4 | 32.23 / 4 | 25.06 / 4 |
+| Submit 4/5 | 31.84 / 9 | 62.34 / 9 | 53.59 / 9 |
+| PDF | 18.62 / 4 | 38.24 / 4 | 31.53 / 4 |
+| DOCX | 15.58 / 4 | 35.47 / 4 | 28.50 / 4 |
+
+Both repeats were slower, including operations without model calls. The first repeat overlapped frontend tooling. The last ran after browser and build work finished. SQL counts did not change. These measurements cannot isolate the effect of prompt size or establish a typical latency. List queries omit heavy JSON, citations are checked in bulk, polling is bounded, and file rendering runs outside the event loop. Performance under sustained concurrency, large histories, maximum documents and peak memory are unmeasured.
+
+**Limits.** One extractive template preserves reviewed wording. The validator measures fidelity to the evidence, not the truth of a student's own statements. Insufficient support, too few distinct quiz choices or unsupported characters can prevent publication. Historical files depend on the private store. A crash during handoff can leave orphaned files. Native calls may finish after timeout. Production retention, backups, crash recovery, rate limits across workers, row-level security, wider model and quiz evaluation, non-Chrome browsers, Docker Compose, remote CI and deployment remain unverified.
+
 ## Phase 6 results
 
 **26 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, local CPU models and Chrome.** See the [method](testing-strategy.md#phase-6-learning-tests), [file inventory](requirements-traceability.md#phase-6-files), [startup](../README.md#start-the-application) and [verification commands](../README.md#verification-and-migrations). Results apply to the local synthetic workloads only.
@@ -36,7 +77,7 @@ Anonymous access, foreign reports, plans, tasks, regeneration parents and note i
 
 The initial graph reread a verified immutable report. The repeat passes only eligible topics from the queue transaction and checks visibility and the answer revision before saving. This removes three SQL statements on the fixture. One execution per version with varying machine load does not establish a latency improvement. No resume reparsing, new JD extraction or model calls for edits. Reads use bounded task sets, paged metadata and bulk citation lookup. Status polling stops on navigation, terminal state, request failure or the attempt cap.
 
-**Limits.** The Phase 5 review and retrieval limitations below still apply. No separate improvements backlog file was found. No change to the matching engine, evidence policy or extraction workflow. Practice activities use bounded templates and a small prerequisite map. A sparse plan can use much less time than the available maximum. Study sources are explicitly approved private notes only. Source membership cannot certify educational quality. Dates use UTC. Local background tasks do not survive a process exit. Full completion event history after reopening, permanent erasure, retained-note downgrade, sustained concurrency, large private libraries, peak memory, model quality on real personal data, non-Chrome browsers, deployment, Docker Compose and remote CI were not verified. P7 and later work has not started.
+**Limits.** The Phase 5 review and retrieval limitations below still apply. No separate improvements backlog file was found. No change to the matching engine, evidence policy or extraction workflow. Practice activities use bounded templates and a small prerequisite map. A sparse plan can use much less time than the available maximum. Study sources are explicitly approved private notes only. Source membership cannot certify educational quality. Dates use UTC. Local background tasks do not survive a process exit. Full completion event history after reopening, permanent erasure, retained-note downgrade, sustained concurrency, large private libraries, peak memory, model quality on real personal data, non-Chrome browsers, deployment, Docker Compose and remote CI were not verified. At the Phase 6 milestone P7 had not started.
 
 ## Phase 5 results
 

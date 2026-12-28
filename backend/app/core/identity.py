@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from datetime import datetime
 from hashlib import sha256
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import Depends, Request, Response
@@ -14,7 +14,7 @@ from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyAccessTokenDatabase
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import load_only
+from sqlalchemy.orm import InstrumentedAttribute, load_only
 
 from app.core.errors import PublicError
 from app.models import AccessToken, StudentProfile, User
@@ -30,18 +30,20 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
+# FastAPI Users annotates mapped columns as their instance values.
+EMAIL = cast(InstrumentedAttribute[str], User.email)
+ACTIVE = cast(InstrumentedAttribute[bool], User.is_active)
+
+
 class UserStore(SQLAlchemyUserDatabase[User, UUID]):
     async def get(self, id: UUID) -> User | None:
         # Protected requests never need the password hash.
-        return await self.session.get(
-            User, id, options=[load_only(User.email, User.is_active)]
-        )
+        return await self.session.get(User, id, options=[load_only(EMAIL, ACTIVE)])
 
     async def get_by_email(self, email: str) -> User | None:
         # Canonical lowercase storage lets PostgreSQL use the unique email index.
-        return await self.session.scalar(
-            select(User).where(User.email == email.lower())
-        )
+        result = await self.session.execute(select(User).where(EMAIL == email.lower()))
+        return result.scalar_one_or_none()
 
     async def create(self, create_dict: dict[str, Any]) -> User:
         # One transaction for both records, including concurrent duplicate signups.
@@ -106,7 +108,7 @@ async def current_user(request: Request, response: Response, session: Session) -
     token = request.cookies.get(COOKIE)
     tokens = strategy(request, session)
     user = await tokens.read_token(token, manager(session))
-    issued = tokens.database.created_at
+    issued = cast(SessionStore, tokens.database).created_at
     if not user or not user.is_active or not issued:
         raise PublicError(401, "session_required", "Please sign in again.")
     response.headers["X-Session-Expires"] = str(

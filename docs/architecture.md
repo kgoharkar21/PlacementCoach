@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1–6 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–7 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -39,7 +39,7 @@ Alembic shares the configured PostgreSQL database and declarative registry. The 
 
 **Completion.** Name, identity email, college, degree, branch, graduation year, skills, interests, target roles and locations have equal weight. Each nonempty field contributes 10 percentage points. Phone is excluded. Completion does not gate access. The UI accepts comma-separated lists and submits changed fields. First login opens optional profile setup. Subsequent logins open the dashboard.
 
-The library, retrieval, Job Matcher and learning sections describe implemented flows. Future modules are design guidance.
+The library, retrieval, Job Matcher, learning and Resume Tailor sections describe implemented flows. Future modules are design guidance.
 
 ## Private resume library
 
@@ -66,7 +66,7 @@ The [file service](../backend/app/services/resume_files.py) rejects unsafe names
 
 The [deterministic extractor](../backend/app/services/resume_parser.py) uses explicit headings, contact patterns, labels and date ranges. [Pydantic schemas](../backend/app/schemas/resume.py) validate personal details, links, summary, skill categories, education, employment, projects, certifications and achievements. Missing values stay null or empty. Metadata includes the parser, normalized character and page counts, insufficient-text flag and exact matching page numbers by field path. Matches can be ambiguous. Always check the source. Page order, identifiers, ownership and untouched evidence feed the shared retrieval layer below after explicit confirmation.
 
-Fewer than 30 alphanumeric characters triggers a scan warning. Suggestions start in `needs_review`. The saved correction overrides the proposed fields for display. Confirmation of nonempty details sets `ready` only with sufficient text. Saving a draft clears confirmation. A field extractor failure persists `failed` with the source intact. PDF-level rejection creates no version. An original PDF preview is separate from any future generated export.
+Fewer than 30 alphanumeric characters triggers a scan warning. Suggestions start in `needs_review`. The saved correction overrides the proposed fields for display. Confirmation of nonempty details sets `ready` only with sufficient text. Saving a draft clears confirmation. A field extractor failure persists `failed` with the source intact. PDF-level rejection creates no version. An original PDF preview is separate from a generated export.
 
 ## Product and journey
 
@@ -138,9 +138,9 @@ Paths follow PDF §4.2 as suggestions. The experience must cover the behaviors r
 | `/resumes`, `/resumes/upload` | View own originals and generated versions, names, dates and processing state. Upload, inspect, confirm, correct, replace or delete. |
 | `/jobs/new`, `/jobs/[id]/analysis` | Paste a JD with optional company, role, location and URL. Review extracted fields, evidence, gaps, qualifications and next steps. |
 | `/skill-roadmap/[id]` | Review priorities, weekly goals, activities, resources, effort, dates, completion criteria and progress. Edit or approve regeneration. |
-| `/resume-tailor/new` | Select one existing source and one analyzed JD. Track generation. |
-| `/resume-tailor/[id]/preview` | Inspect read-only content, changes, evidence, validation and reason for lock. No export while locked. |
-| `/resume-tailor/[id]/quiz`, `/resume-tailor/[id]/result` | Answer five questions with progress. Review score, explanations, retake and authorized export actions. |
+| `/resume-tailor` | Select one existing source and one analyzed JD. Track generation. |
+| `/resume-tailor/[id]` | Inspect read-only content, changes, evidence, validation and reason for lock. No export while locked. |
+| Quiz panel on the version page | Answer five questions with progress. Review score, explanations, retake and authorized export actions. |
 | `/interviews`, `/interviews/[id]`, `/interviews/[id]/feedback` | Choose role, JD, mode, topic and difficulty. Answer one question at a time and review evaluation, practice and history. |
 | `/applications`, `/applications/[id]` | Filter list and progress dashboard. Edit records, rounds, events, deadlines, linked version, next action and notes. |
 | `/career-assistant` | Inspect conversation history, document scope, citations and requests for confirmation. |
@@ -150,7 +150,7 @@ Use consistent responsive components, spacing, typography and colors. Provide ke
 
 ## Backend contract
 
-The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. See Learning roadmap for implemented P6 operations. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. See [Learning roadmap](#learning-roadmap) and [Resume Tailor](#resume-tailor) for P6 and P7 operations. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
 
 | Group | Suggested operations | Responsibility |
 | --- | --- | --- |
@@ -158,9 +158,9 @@ The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemen
 | Library | `POST /resumes`, `GET /resumes`, `GET /resumes/{id}`, `PATCH /resumes/{id}` | Upload, list, view parsed fields and correct or confirm them. |
 | JD and matching | `POST /jobs`, `POST /jobs/{id}/analyze`, `GET /jobs/{id}/match` | Store inputs, run analysis and return saved evidence and gaps. |
 | Learning | `POST /learning-plans`, `GET /learning-plans`, `PATCH /learning-tasks/{id}` | Generate, list and update progress or dates. |
-| Tailoring | `POST /resume-tailors`, `GET /resume-tailors/{id}` | Start generation and retrieve status, validated preview and report. |
-| Quiz | `POST /resume-tailors/{id}/quiz`, `POST /resume-tailors/{id}/quiz/attempts` | Create or fetch the active quiz and submit answers for private grading. |
-| Export | `GET /resume-tailors/{id}/download?format=pdf` | Authorize the requested format for the exact version. Apply the same checks to DOCX. |
+| Tailoring | `POST /resume-tailors`, `GET /resume-tailors/{id}/status`, `GET /resume-tailors/{id}/preview` | Start generation and retrieve status, validated preview and report. |
+| Quiz | `GET /resume-tailors/{id}/quiz`, `POST /resume-tailors/{id}/attempts` | Fetch the active quiz and submit answers for private grading. |
+| Export | `GET /resume-tailors/{id}/download/pdf` | Authorize the requested format for the exact version. Apply the same checks to DOCX. |
 | Interview | `POST /interviews`, `POST /interviews/{id}/answers`, `GET /interviews/{id}/feedback` | Start, persist the answer loop and return evaluation. |
 | Tracking | `POST /applications`, `GET /applications`, `PATCH /applications/{id}`, `POST /applications/{id}/events` | Create, filter by status/company/role/date, update and append events. |
 | Assistant | `POST /career-chat/messages` | Return grounded answers and source references. |
@@ -187,7 +187,7 @@ PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope
 | `learning_tasks` | Parent plan, ordered objectives, activity, effort, resources, criteria, due date, status and completion time. |
 | `tailored_resumes` | One immutable content version per row. Owner, source, JD, profile snapshot, version number, content, hash, generation time, validation report, private PDF/DOCX references and lifecycle state. |
 | `resume_evidence` | Map each claim path to supporting chunk IDs or source facts and validation status. Multiple references may support a claim. |
-| `resume_quizzes` | One active quiz per tailored version. Versioned questions, private key and active flag. |
+| `resume_quizzes` | One active quiz per tailored version. Fixed questions and private key. |
 | `quiz_attempts` | User and exact quiz revision, answers, score, pass flag and submission time. Many attempts per quiz. |
 | `resume_unlocks` | Unique entitlement per user and immutable version referencing a matching passing attempt and unlock time. |
 | `interview_sessions` | User, JD, resume, role, mode, difficulty, topics, question plan and status. |
@@ -198,7 +198,7 @@ PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope
 | `messages` | Conversation, role, content, citations and timestamp. |
 | `agent_runs` | User, workflow, state, input/output references, error code, start and completion times. |
 
-The field descriptions include workflow needs beyond the sample columns. Proposed implementation uses a distinct row ID for each version, with uniqueness of version number within its lineage. Resolve the grouping key before migration (D06). Enforce same-owner links from reports, versions, applications and children. Never overwrite a source revision that a prior report needs without addressing retention.
+The field descriptions include workflow needs beyond the sample columns. P7 groups immutable versions by owner and match report (D32). Enforce same-owner links from reports, versions, applications and children. Never overwrite a source revision that a prior report needs without addressing retention.
 
 ## Shared retrieval
 
@@ -297,6 +297,44 @@ Every task write and approval includes the observed plan revision. Lock the auth
 
 Active tasks can start, complete directly or after starting, reopen to not started and change pending dates. Completing the last task completes the plan. Reopening clears its current completion timestamp and reactivates the plan. Weekly and overall percentages are the integer floor of 100 times completed divided by all nondismissed tasks, or zero when empty. The server also derives counts, total minutes and overdue items. No client progress field is accepted.
 
+## Resume Tailor
+
+P7 covers F15–F21 and AC-06 through AC-14. The dashboard opens `/resume-tailor` for original selection, saved matches and history. A saved match can also open its own selection directly. `/resume-tailor/[id]` polls a real run until completion. The read-only preview shows changes, job alignment, field sources and the download rule. The library links to history. Polling stops on completion, error, unmount or 140 checks. The same page handles the quiz, grading feedback, previous attempts, downloads and revision controls. React escapes text. The preview offers no protection against screenshots or copying.
+
+### Tailoring API
+
+The [router](../backend/app/api/routes/tailor.py) uses [explicit public schemas](../backend/app/schemas/tailor.py). Paths below are relative to `/api/v1/resume-tailors`. All require the verified student session and use private no-store responses. Mutations require the existing allowed origin and custom header. Lists use a one-based page with ten items and a more flag.
+
+| Method and path | Input and output |
+| --- | --- |
+| GET root | Visible run and version summaries, source IDs and edit settings. |
+| GET `/sources/{rid}` | Completed reports on this original, optionally filtered by match UUID. Includes the exact resume version and JD revision. |
+| POST root | Supply request_id, match_id, job_id, resume_id and resume_version_id. Optional parent_id and edits.first / edits.omit create another version. Returns 202, run UUID and status Location. Replaying an identical start returns the original run. |
+| GET `/{vid}/status` | Stage, timestamps, version number when ready and safe error code on failure. |
+| GET `/{vid}/preview` | Validated blocks, highlights, evidence, requirement labels, changes, hash, source, validation count and current permission. No manifest or URL. |
+| GET `/{vid}/quiz` | Exactly five prompts and four shuffled text options each, all with opaque IDs. |
+| POST `/{vid}/attempts` | Request UUID and exactly five question_id and option_id pairs. Returns 201, attempt ID, score, result, explanations, references and current permission. |
+| GET `/{vid}/attempts` and `/{vid}/attempts/{aid}` | Paged summaries and individual feedback, scoped to this version. |
+| GET `/{vid}/download/{fmt}` | Only pdf or docx. Returns an authorized attachment after checking the private bytes. |
+
+Invalid session returns 401. Bad origin and locked downloads return 403. Foreign, hidden and unknown IDs return 404, as do premature preview and quiz requests. A stale source, active run or conflicting replay returns 409. Invalid bodies or formats return 422. Attempt bursts can return 429. A missing or changed file returns 503. An unlock is permission to request a file. The service tests availability on each request.
+
+### Generation and evidence
+
+1. The [repository](../backend/app/repositories/tailor.py) locks the student's profile for queue admission and verifies the full source tuple. The [bounded LangGraph workflow](../backend/app/agents/tailor.py) starts with the session owner, run reference and layout. One active run per owner, two slots per process, six graph steps maximum, a 150-second deadline including slot admission, graph and rendering, 65-second model calls and one transient retry. Expire unfinished runs after four minutes on status read or new start. The private handoff has no cancellation deadline. There is no external tracing or persistent graph checkpoint.
+2. Load validates the saved JD revision and requirement spans, the original's ready state, exact confirmation timestamp and compatible indexed document. Rebuild the matchable source facts with the P5 snapshot function and require exact equality with the saved nonprofile entries. Reuse the selected report, opted-in profile snapshot and citations. Verify linked facts against the snapshot and batch-check cited chunks within the owner and exact version before writing. No new JD extraction, PDF parsing, similarity search or embedding. Release the database connection during inference.
+3. Match uses existing classifications, including partial and unverified. The [writer](../backend/app/services/tailor.py) builds a catalog of reviewed fields and complete entities, using accepted corrections in place of parser proposals. Profile additions require a linked fact from the selected snapshot. Never attach a profile degree to an inferred institution. Omitted sections are excluded. At least one included field must support job alignment. The report still describes the full source.
+4. Local Qwen selects feature, standard or concise for up to twelve ranked noncontact records using short excerpts, linked JD criteria, relevance and role. A strict JSON grammar and key checks constrain the response. Priority favors required evidence, with model choices guiding order and short templated highlights. Prose inside factual fields stays extractive. No job requirement becomes a new claim. The validator compares the entire multiset of records and fields, including their context and references, to the approved catalog. It blocks any mismatch. Highlights reuse exact validated fields. Store the excerpt, origin, field path, available pages, chunk IDs and requirement links with the version, plus validation outcome and supported count. The field count includes contact data. Dates and metrics are checked as part of the exact text. This tests source fidelity, not independent truth.
+5. Build the quiz and [both exports](../backend/app/services/exports.py) before publishing. ReportLab and python-docx use the same ordered single-column paragraphs. Reject missing font glyphs, excess size, invalid files and text round-trip failures. Verify writes to server-generated private objects. Under row locks recheck source visibility, confirmation and the same indexed revision timestamp, allocate the next number and atomically commit ready content, canonical SHA-256, private manifest and quiz. Failure creates no preview. A failed run can be retried with a fresh request. Clean up staged files after recorded failure. An interrupted handoff may leave private orphans requiring reconciliation.
+
+### Immutable versions and attempts
+
+[Migration 0007](../backend/migrations/versions/0007_tailor_tailor.py) adds four tables. The tailored_resumes UUID identifies the run and version. The owner and immutable job_matches row fix the source resume version, JD snapshot, profile facts and report. Only ready versions receive a number unique within this owner's match. A composite parent FK prevents crossing reports. Owner and creation indexes support history. The resume_quizzes primary key is the version UUID. Its public questions and deferred private key are distinct JSONB columns, each constrained to length five. One version has one quiz. An update trigger protects ready rows and the quiz, attempt and grant records. Trash hides the corresponding history and files until restored.
+
+The [quiz service](../backend/app/services/quiz.py) uses version content, field paths, order and saved JD classifications. Each question has a single correct option, explanation and reference. Reject publication if five distinct questions cannot be formed. The grade path loads the private key under the owned version lock, validates the exact set and membership of all answers and calculates the score. Each new submission stores answers in quiz_attempts with a unique request key. Identical retries return the same attempt. Conflicting reuse fails. After 30 accepted attempts per version in a rolling minute, wait before retrying. No lifetime cap.
+
+The same transaction writes one resume_unlocks grant on the first 4/5 or 5/5. Its composite FK requires a passing attempt for this exact version and owner. Failed attempts stay in history. A later failure cannot revoke a prior pass. Every download joins the grant back to that attempt, checks the score and visibility, reads only the selected format within a 5 MiB bound and verifies SHA-256 before streaming. A missing grant or pass denies access. A new version always starts locked. See [decisions D32–D34](decisions.md) and the [test record](test-results.md#phase-7-results).
+
 ## Evidence and retrieval
 
 1. Validate ownership, MIME, signature, size and parsing limits before processing. Apply the malware policy where available. Keep the PDF private. Extract page text and locations, using OCR only for scans. Preserve raw extraction separately from normalized text and reviewed facts.
@@ -319,15 +357,15 @@ The Career Orchestrator selects a workflow and tracks its run. Begin with determ
 | Application | Application Agent reads authorized records, dates and status history. Suggest priorities and follow-ups. The student decides on updates. |
 | Career chat | Career Assistant routes intent to personal retrieval, approved reference material or an allowed tool. Return citations, state uncertainty and keep private history inspectable. Confirm important modifications. |
 
-Proposed tailoring state includes user, source, JD and snapshot IDs, requirements, evidence items, draft, validation report, result ID, current step, run state and safe error code. Persist only needed checkpoints. Timeouts mark runs failed or interrupted. Retrying the same request must not create a duplicate version.
+Transient tailoring state includes user, source, JD and snapshot IDs, requirements, evidence items, draft, validation report, result ID, current step, run state and safe error code. Persist only needed checkpoints. Timeouts mark runs failed or interrupted. Retrying the same request must not create a duplicate version.
 
 ## Quiz and download
 
 - Draft → validate → read-only preview → quiz pending. Generating and invalid drafts cannot be exported. Explain the lock. Browser preview cannot prevent manual copying or screenshots.
-- Ask exactly five unambiguous questions covering projects, actual technologies, JD alignment, gaps and ownership of rewritten claims or changes. The proposed single-answer format returns only question content, identifiers and options. Keep keys private.
-- Authenticate, resolve the owned version and active quiz revision and validate one valid answer per question. Reject incomplete, duplicate, foreign or stale submissions. Ignore client claims about score or pass status. Rate-limit and persist valid attempts. Return explanations. Allow unlimited retakes per P7.
+- Ask exactly five unambiguous questions covering projects, actual technologies, JD alignment, gaps and ownership of rewritten claims or changes. The P7 single-answer format returns only question content, identifiers and options. Keep keys private.
+- Authenticate, resolve the owned version and active quiz revision and validate one valid answer per question. Reject incomplete, duplicate, foreign or stale submissions. Reject client claims about score or pass status. Rate-limit and persist valid attempts. Return explanations. Allow unlimited retakes per P7.
 - On 0–3 correct, create no unlock. On 4–5, persist the passing attempt and idempotent unlock together. Keep the evidence chain from user to version to quiz to passing attempt. See [all six outcomes](requirements-traceability.md#quiz-matrix).
-- For every download verify session, ownership, requested version, matching pass, corresponding unlock, allowed format and existing private artifact. Stream or issue a short-lived signed URL only after checks. A quiz outage cannot grant access. Storage failure yields a safe retryable error without exposing a path or granting access.
+- For every download verify session, ownership, requested version, matching pass, corresponding unlock, allowed format and existing private artifact. Stream only after checks. A quiz outage cannot grant access. Storage failure yields a safe retryable error without exposing a path or granting access.
 - Editing or regenerating creates a fresh immutable version, new validation and new quiz. Never transfer a grant or use a mutable “latest” reference to resolve a pass.
 
 ## Configuration and operation

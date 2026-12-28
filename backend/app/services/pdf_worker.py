@@ -24,7 +24,9 @@ def read_pages(max_pages: int, max_chars: int) -> dict:
     if len(reader.pages) > max_pages:
         return {"error": "too_many_pages"}
     root = reader.root_object
-    names = root["/Names"] if "/Names" in root else {}  # noqa: SIM401 - resolve indirect PDF objects
+    names: object = root["/Names"] if "/Names" in root else {}  # noqa: SIM401 - resolve indirect PDF objects
+    if not isinstance(names, dict):
+        return {"error": "invalid_pdf"}
     if "/AA" in root or any(key in names for key in ("/JavaScript", "/EmbeddedFiles")):
         return {"error": "active_content"}
     action = root.get("/OpenAction")

@@ -4,6 +4,16 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
+## Phase 7 decisions · 26 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D32 | User Phase 7 §§3–7, 9–10 and 13 clarify D06 and D08. Bind an immutable version to its own quiz, owner and selected saved report. Group numbers by report as a reversible product default. | Edit section order or inclusion, or regenerate. Each action starts another locked version. Correct factual material at the original and rematch. Allow retakes after passing and retain historical grants while sources are visible. A later failure never creates or revokes a grant. Confirm retention before deployment. Update PDF §§9, 11–12 to show this grouping and both authorization checks. |
+| D33 | User Phase 7 §§4–5 and 8 require local structured generation and exactly five single-answer MCQs. Use one extractive template and four options per question. | Reuse P5 snapshots, validated links and the existing model adapters. Limit generation to 110 blocks and 36,000 field characters. Fail safely when support, valid choices or renderable glyphs are insufficient. Review factual quality and coverage with representative resumes before broad use. Carry template and review limits into PDF §§6.5–8 and 12. |
+| D34 | Phase 7 §§8–13 require unlimited retakes, server grading and both private formats. Reversible local limits are 30 new attempts per version per rolling minute, 5 MiB per format and 30 PDF pages. | Eagerly render and verify both files before publication. Store only private UUID references and hashes on the server. Gate each request by version, valid grant and passing attempt. Reflect the implemented [routes and schema](architecture.md#tailoring-api) in PDF §§9–13. No change to the source PDF. |
+
+**28 December 2026 review of D32–D34.** The supplied Phase 7 request confirms single-answer MCQs, unlimited retakes and private PDF and DOCX delivery. Reuse the same questions and shuffled option order on a retake. Choose new question and option IDs for every new version. Treat the original confirmation and index timestamp as the publication boundary. A changed index requires retry after indexing. Include these implementation details in the next revision of §§6.5–6.6, 9–13 and 18.1. No change to the passing threshold or the source PDF.
+
 ## Phase 6 decisions · 26 December 2026
 
 | ID | Decision and source | Consequences |
@@ -85,12 +95,12 @@ The separate Phase 1 request corresponds to pack P1 and PDF §16 phase 0. The de
 | --- | --- | --- |
 | D01 | PDF §16 places JD matching before full RAG, and tailoring and quiz before learning. P4 precedes P5 and P6 precedes P7. P3 already requests ingestion preparation. | Preserve both sequences in the [roadmap](implementation-roadmap.md). For a named task follow its scope. For an unnumbered build confirm the order before the schedules diverge. A deterministic match can use relational facts before vector search. |
 | D02 | PDF §2 calls the Career Assistant a recommended baseline. §§1, 6.9, 15 (AC-17), 16 and 20 include it. P10 explicitly requests it and secure history, where §6.9 allows history. | Track assistant and private, inspectable history as P10 deliverables. Keep the Company Research Agent separate and deferred. |
-| D03 | PDF §§12.4 and 18.1 leave unlimited retakes provisional. P7 explicitly permits them. §13 requires rate limiting. | P7 settles the attempt count for that task. Allow unlimited retakes with feedback. Rate-limit submissions without a lifetime cap. Question reuse, randomization and cooldown are open. |
+| D03 | PDF §§12.4 and 18.1 leave unlimited retakes provisional. P7 explicitly permits them. §13 requires rate limiting. | Allow unlimited retakes with feedback. See D32–D34 for question reuse and the rolling limit. |
 | D04 | PDF §§5 and 16 recommend LangGraph and PostgreSQL. P1 requests PostgreSQL connectivity. P7 requires LangGraph for tailoring. P2 and P4 refer to approved providers although the PDF lists defaults. | Use PostgreSQL for P1 and LangGraph for P7. D14 records Phase 2 identity approval. D22–D23 record Phase 4 vector and local provider decisions. |
 | D05 | PDF §6.3 and §14.1 say a retrieval miss is unverified. §19 also describes missing as no supporting evidence. P5 gives three evidence levels while AC-04 requires four labels. | Preserve all four labels. Resolved by the explicit Phase 5 request in D26. |
-| D06 | PDF §9 models each tailored row as a version but also mentions uniqueness of (tailored_resume_id, version). §§6.6 and 11.3 refer to current version and retained old unlocks. §12.6 shows only an unlock lookup. | Pin every relationship to one immutable row. Confirm version grouping and whether historical downloads remain available. Preserve old associations. Always check a matching pass and unlock, even though the sample omits the explicit pass lookup. |
+| D06 | PDF §9 models each tailored row as a version but also mentions uniqueness of (tailored_resume_id, version). §§6.6 and 11.3 refer to current version and retained old unlocks. §12.6 shows only an unlock lookup. | Pin every relationship to one immutable row. See D32 for the local grouping and historical download policy. Preserve old associations. Always check a matching pass and unlock, even though the sample omits the explicit pass lookup. |
 | D07 | PDF §10 suggests a subset of operations, including a PDF example. §§3 and 11 show PDF and DOCX downloads. P3 and P9 also require replacement or deletion. | Plan both export formats behind the same gate. PDF-first refers to source uploads. Add missing operation contracts during the relevant task. See D18 for reversible deletion. |
-| D08 | PDF §12.5 returns the result of the current attempt as download state. §§9 and 11 describe persistent version unlocks. | Confirm whether retakes are offered after passing and how a later failure affects an existing entitlement. Never let a failed attempt create a grant. Keep attempt results separate from authorization. |
+| D08 | PDF §12.5 returns the result of the current attempt as download state. §§9 and 11 describe persistent version unlocks. | See D32 for retakes after passing. Never let a failed attempt create a grant. Keep attempt results separate from authorization. |
 
 ### Evidence mapping for D05 and D26
 
@@ -110,7 +120,7 @@ A gap records a time-specific self-report. Unverified is inconclusive. Explain e
 | Web and API | Next.js, React, TypeScript, Tailwind CSS and form validation. Python, FastAPI and Pydantic for typed contracts. One modular backend and worker. | Package versions, data-fetch pattern, ORM, migration runner, job runner and checkpoint strategy. |
 | Storage | Private Supabase Storage remains a candidate. Identity is resolved separately in D14. | Final storage provider, permanent retention and erasure. See D18–D19 for local behavior. |
 | Retrieval and models | See D22–D25 for local pgvector, embeddings and answers. | Production scale, broader evaluation, external knowledge scope and future providers. |
-| Resume and quiz | One ATS-friendly template and five single-answer multiple-choice questions with deterministic grading. | Layout, question format sign-off, insufficient material for five sound questions, retry details in D03 and D08. Free text needs a rubric, evaluation and appeal safeguards first. |
+| Resume and quiz | One ATS-friendly template and five single-answer multiple-choice questions with deterministic grading. | D32–D34 cover local defaults. Review template, question quality and production retention. Free text needs a rubric, evaluation and appeal safeguards first. |
 | Inputs and privacy | Start with PDF source resumes and manually pasted JDs. Flag scans for replacement. Retain raw text privately alongside structured corrections. | Production limits, malware checks, OCR approval, optional JD file, source DOCX, profile history, retention and deletion across files, vectors, derived versions, evidence, conversations and backups. |
 | Planning and practice | Use stated availability. Text mock interviews first. Dashboard deadlines and manual application updates. | Long-term learning preferences, rubric calibration, exact status transitions, notification permissions and connected model settings. |
 | Operations | Docker Compose locally. Candidate hosts are Vercel for web, Render or similar for API and worker, managed PostgreSQL with pgvector including Supabase. | Hosting, cost, region, limits, backups, monitoring, rate limits and recovery targets. Verify before deployment. No paid service selected. |
@@ -129,4 +139,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-24 | Phase 3 adds private source management, deterministic extraction and reversible trash under D18–D21. |
 | 2026-12-25 | The user authorized Phase 4, pgvector and local model downloads. D22–D25 resolve the retrieval provider question. At that milestone Phase 5 awaited approval. |
 | 2026-12-25 | The user requested P5. D26–D28 cover matching and clarify the missing definition. At that milestone Phase 6 was deferred. |
-| 2026-12-26 | The user requested P6. D29–D31 cover learning. P7 awaits approval. |
+| 2026-12-26 | The user requested P6. D29–D31 cover learning. At that milestone P7 awaited approval. |
+| 2026-12-26 | The user requested P7. D32–D34 cover the tailored resume and quiz. P8 awaits authorization. |

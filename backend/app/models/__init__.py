@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
 
 from fastapi_users_db_sqlalchemy import SQLAlchemyBaseUserTableUUID
@@ -31,10 +31,12 @@ class User(SQLAlchemyBaseUserTableUUID, Base):
 
 class AccessToken(SQLAlchemyBaseAccessTokenTable[UUID], Base):
     __tablename__ = "auth_sessions"
-    token: Mapped[str] = mapped_column(String(64), primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(
-        ForeignKey("auth_users.id", ondelete="CASCADE"), index=True
-    )
+    # Use the adapter's instance protocol during type checking, as in its base model.
+    if not TYPE_CHECKING:
+        token: Mapped[str] = mapped_column(String(64), primary_key=True)
+        user_id: Mapped[UUID] = mapped_column(
+            ForeignKey("auth_users.id", ondelete="CASCADE"), index=True
+        )
 
 
 class StudentProfile(Base):
@@ -388,4 +390,130 @@ class LearningTask(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class TailoredResume(Base):
+    """The run is the version identity. Failed runs never receive a version number."""
+
+    __tablename__ = "tailored_resumes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["match_id", "user_id"], ["job_matches.id", "job_matches.user_id"]
+        ),
+        UniqueConstraint("id", "user_id", name="uq_tailor_owner"),
+        UniqueConstraint("id", "match_id", "user_id", name="uq_tailor_lineage"),
+        ForeignKeyConstraint(
+            ["parent_id", "match_id", "user_id"],
+            [
+                "tailored_resumes.id",
+                "tailored_resumes.match_id",
+                "tailored_resumes.user_id",
+            ],
+            name="fk_tailor_parent",
+        ),
+        UniqueConstraint("user_id", "match_id", "number", name="uq_tailor_number"),
+        UniqueConstraint("user_id", "request_id", name="uq_tailor_request"),
+        Index("ix_tailor_history", "user_id", "created_at"),
+        CheckConstraint(
+            "stage IN ('queued','analyzing','retrieving','matching','writing','validating','exporting','ready','failed')",
+            name="tailor_stage",
+        ),
+        CheckConstraint(
+            "(stage='ready') = (number IS NOT NULL) AND (number IS NULL OR (number > 0 AND content IS NOT NULL AND content_hash IS NOT NULL AND exports IS NOT NULL AND completed_at IS NOT NULL))",
+            name="tailor_ready",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID]
+    match_id: Mapped[UUID]
+    request_id: Mapped[UUID]
+    parent_id: Mapped[UUID | None]
+    number: Mapped[int | None]
+    edits: Mapped[dict] = mapped_column(JSONB)
+    stage: Mapped[str] = mapped_column(String(16), default="queued")
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    content: Mapped[dict | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    exports: Mapped[dict | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ResumeQuiz(Base):
+    __tablename__ = "resume_quizzes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["version_id", "user_id"],
+            ["tailored_resumes.id", "tailored_resumes.user_id"],
+        ),
+        UniqueConstraint("version_id", "user_id", name="uq_quiz_owner"),
+        CheckConstraint(
+            "jsonb_array_length(questions)=5 AND jsonb_array_length(answer_key)=5",
+            name="five_questions",
+        ),
+    )
+    version_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID]
+    questions: Mapped[list] = mapped_column(JSONB)
+    answer_key: Mapped[list] = mapped_column(JSONB, deferred=True)
+
+
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["version_id", "user_id"],
+            ["resume_quizzes.version_id", "resume_quizzes.user_id"],
+        ),
+        UniqueConstraint(
+            "id", "version_id", "user_id", "passed", name="uq_attempt_result"
+        ),
+        UniqueConstraint(
+            "user_id", "version_id", "request_id", name="uq_attempt_request"
+        ),
+        Index("ix_attempt_history", "user_id", "version_id", "created_at"),
+        CheckConstraint(
+            "score BETWEEN 0 AND 5 AND passed=(score>=4) AND jsonb_array_length(answers)=5",
+            name="valid_grade",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    version_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    request_id: Mapped[UUID]
+    answers: Mapped[list] = mapped_column(JSONB, deferred=True)
+    score: Mapped[int]
+    passed: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ResumeUnlock(Base):
+    __tablename__ = "resume_unlocks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attempt_id", "version_id", "user_id", "passed"],
+            [
+                "quiz_attempts.id",
+                "quiz_attempts.version_id",
+                "quiz_attempts.user_id",
+                "quiz_attempts.passed",
+            ],
+        ),
+        CheckConstraint("passed", name="unlock_pass_required"),
+    )
+    version_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID]
+    attempt_id: Mapped[UUID]
+    passed: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )

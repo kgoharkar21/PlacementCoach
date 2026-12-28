@@ -108,9 +108,14 @@ export default async function ReportPage({
           <time className="whitespace-nowrap">{run.created_at.slice(0, 10)}</time>
         </p>
         {result && (
-          <a className="primary" href={"/learning/reports/" + run.id}>
-            Review skill gaps
-          </a>
+          <div className="flex flex-wrap items-center gap-4">
+            <a className="primary" href={"/learning/reports/" + run.id}>
+              Review skill gaps
+            </a>
+            <a className="text-sm font-semibold text-brand" href={"/resume-tailor?resume=" + run.resume_id + "&match=" + run.id}>
+              Tailor this resume →
+            </a>
+          </div>
         )}
       </header>
       {!run.completed_at ? (

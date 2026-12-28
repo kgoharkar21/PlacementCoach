@@ -33,10 +33,15 @@ export default async function Resumes({ searchParams }: PageProps<"/resumes">) {
           </Link>
         )}
       </div>
-      <div className="flex items-center justify-between text-sm font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
         <span>
           {data.total} {data.total === 1 ? "resume" : "resumes"}
         </span>
+        {!trash && (
+          <Link prefetch={false} className="text-brand" href="/resume-tailor#versions">
+            View tailored versions
+          </Link>
+        )}
         <a
           href={trash ? "/resumes" : "/resumes?trash=true"}
           className="flex items-center gap-2 text-brand"

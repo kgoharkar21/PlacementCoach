@@ -109,7 +109,7 @@ def normalize(text: str) -> str:
 
 
 def contact(lines: list[str]) -> dict:
-    data = {}
+    data: dict[str, str | list[str]] = {}
     text = "\n".join(lines)
     email = re.search(
         r"(?<![\w.+-])[\w.+-]{1,64}@[\w.-]{1,253}\.[a-zA-Z]{2,63}\b", text
@@ -163,7 +163,7 @@ def contact(lines: list[str]) -> dict:
 
 def record(section: str, lines: list[str]) -> list[dict]:
     records = []
-    row = {}
+    row: dict[str, str] = {}
     for line in lines:
         if not line:
             if row:
@@ -297,7 +297,7 @@ class SectionExtractor:
                 "frameworks_tools",
                 "achievements",
             }:
-                values = []
+                values: list[str] = []
                 for line in lines:
                     items = (
                         [line] if key == "achievements" else re.split(r"[,;•|]", line)

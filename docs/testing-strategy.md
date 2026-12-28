@@ -52,6 +52,16 @@ Run [learning_eval.py](../backend/tests/learning_eval.py) with the local provide
 
 The [live Chrome suite](../frontend/account-tests/jobs.spec.ts) now also exercises anonymous learning access and login through report selection, optional clarification, invalid and valid preferences, draft review, editing, ordering, dismissal, approval, progress, refresh, saved plan navigation and reopening. Inspect desktop and 375 px captures. Run the three browser suites sequentially with the commands in the [README](../README.md#verification-and-migrations).
 
+## Phase 7 tailoring tests
+
+Use [test_tailor.py](../backend/tests/test_tailor.py) for F15–F21 and AC-06 through AC-14. The normal pytest run replaces only the inference adapters for the successful path. Use the real review, matching, graph, migrated PostgreSQL, private temporary storage and both document renderers. Exercise stale confirmations, a different original with a stronger skill, corrected fields, profile changes, injected text, snapshot drift and loss of the index during export. Change individual fields, metrics, dates, keys and qualifications in a draft and require rejection. A failed render, write or validation must expose neither a preview nor a quiz.
+
+Use the [six-score matrix](requirements-traceability.md#quiz-matrix) with a fresh locked version for each score. Only the backend test helper reads the disposable key. Assert the exact public schema, server score, persisted history, idempotent replay and PDF and DOCX authorization. Check wrong option membership, foreign accounts, direct requests, forged fields, failed commits, malformed keys, four simultaneous passes, the temporary request limit, stale answers, old versions, private path guesses and missing or replaced bytes.
+
+After a production build, run `python -m tests.browser --jobs` in the backend environment. The [Chrome journey](../frontend/account-tests/jobs.spec.ts) reads the rendered resume and job classifications to answer questions. It checks the empty submission, a 3/5 then 4/5, both downloads, regeneration, a 375 px quiz, previous feedback and an edited version. Do not include a grading key in browser code. Run the other browser suites separately.
+
+Run [tailor_eval.py](../backend/tests/tailor_eval.py) with the installed CPU models. A fresh process creates one synthetic matched resume before measurement. Clear usage and attach the async engine SQL counter after setup. Record wall time, statement count and response bytes separately for generation including background completion, preview, quiz, one 4/5 attempt and each export. Exclude setup, status and test-only answer selection. Repeat the same workload after changes and report model token use independently of SQL counts.
+
 ## Running and interpreting checks
 
 1. Follow the [setup guide](../README.md#first-time-setup). Use a development database and non-sensitive fixtures. Never stop a shared service or run destructive tests against production.

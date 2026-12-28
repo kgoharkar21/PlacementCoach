@@ -9,7 +9,8 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from app.agents.jobs import JobWorkflow
 from app.agents.learning import LearningWorkflow
-from app.api.routes import auth, jobs, learning, profile, rag, resumes
+from app.agents.tailor import TailorWorkflow
+from app.api.routes import auth, jobs, learning, profile, rag, resumes, tailor
 from app.api.routes.health import router
 from app.core.config import Settings, load_settings
 from app.core.errors import configure_errors
@@ -17,6 +18,7 @@ from app.database.connection import create_db_engine
 from app.rag.ingest import Indexer
 from app.rag.local import configured
 from app.rag.providers import Providers
+from app.services.exports import Store
 from app.storage.resumes import LocalFiles
 
 
@@ -43,6 +45,9 @@ def create_app(
             config, providers or configured(config), app.state.sessions
         )
         app.state.learning = LearningWorkflow(app.state.indexer)
+        app.state.tailor = TailorWorkflow(
+            app.state.indexer, Store(config.resume_storage_dir)
+        )
         app.state.jobs = JobWorkflow(app.state.indexer)
         try:
             yield
@@ -69,6 +74,7 @@ def create_app(
                 "/api/v1/rag/",
                 "/api/v1/jobs",
                 "/api/v1/learning",
+                "/api/v1/resume-tailors",
             )
         ):
             response.headers["Cache-Control"] = "private, no-store"
@@ -89,4 +95,5 @@ def create_app(
     app.include_router(rag.router, prefix="/api/v1")
     app.include_router(jobs.router, prefix="/api/v1")
     app.include_router(learning.router, prefix="/api/v1")
+    app.include_router(tailor.router, prefix="/api/v1")
     return app

@@ -7,15 +7,16 @@ const item = "(?:" + parent + "|" + version + ")";
 const job = "jobs/" + id;
 const match = job + "/matches/" + id;
 const plan = "learning/plans/" + id;
+const tailor = "resume-tailors/" + id;
 const report = "learning/reports/" + id;
 const allowed: Record<string, RegExp> = {
   GET: new RegExp(
-    "^(?:" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
+    "^(?:" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
   ),
   PUT: new RegExp("^(?:" + plan + "/tasks/" + id + "|profile/me|" + version + "/extracted-data|" + job + ")$"),
   DELETE: new RegExp("^(?:" + item + "|" + job + ")$"),
   POST: new RegExp(
-    "^(?:learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
+    "^(?:resume-tailors|" + tailor + "/attempts|learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
       report + "/(?:confirm|priorities)|jobs|jobs/pdf|" +
       job +
       "/(?:analyze|restore)|" +
@@ -30,7 +31,7 @@ const allowed: Record<string, RegExp> = {
   ),
 };
 
-// Forward only known actions and authorized PDF requests. Keep multipart boundaries intact.
+// Forward only known actions and authorized file requests. Keep multipart boundaries intact.
 async function forward(request: Request, context: RouteContext<"/api/v1/[...path]">) {
   const path = (await context.params).path.join("/");
   if (!allowed[request.method]?.test(path)) return new Response(null, { status: 404 });
@@ -39,13 +40,13 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
     (path === "resumes" || path === "jobs/pdf" || path.endsWith("/versions"));
   const page = new URL(request.url).searchParams.get("page");
   const suffix =
-    path === "resumes" && request.method === "GET" && page && /^\d{1,6}$/.test(page)
+    (path === "resumes" || path.endsWith("/attempts")) && request.method === "GET" && page && /^\d{1,6}$/.test(page)
       ? "?page=" + page
       : "";
   const json =
     request.method === "PUT" ||
     path.startsWith("auth/") ||
-    (request.method === "POST" && (path.startsWith("jobs") || path.startsWith("learning/")) && !upload);
+    (request.method === "POST" && (path.startsWith("resume-tailors") || path.startsWith("jobs") || path.startsWith("learning/")) && !upload);
   const type = request.headers.get("content-type") || "";
   if (
     (json && !type.startsWith("application/json")) ||

@@ -19,6 +19,12 @@ These instructions apply across this repository. CareerPilot AI is a private car
 - Create a new immutable version and new quiz on every edit or regeneration. Keep preview locked for export. Exactly **five** questions per quiz. Grade on the server with a private key. Record every valid attempt. **0–3/5 stay locked. Only 4/5 and 5/5 unlock the exact version.** Permit unlimited retakes under Prompt 7. Recheck identity, ownership, version, passing attempt, unlock and private file at download. Never trust a client score, flag or URL.
 - Require confirmation for important assistant changes and any approved external action. No automatic applications, scraping, recruiter contact, email, external job feeds or paid integrations without explicit scope and configuration.
 
+## Phase 7 implementation notes
+
+- Follow [D32–D34](docs/decisions.md) and the [tailoring contract](docs/architecture.md#resume-tailor). Resolve a run by its owned, visible match and exact source confirmation. Keep the version UUID as the sole quiz identity. Keep model choices constrained to reviewed records. Recheck full record context and references before generating both private files.
+- Preserve the public quiz projection, atomic attempt and grant transaction, and matching pass check on every download. Never put a key in a client fixture or release bundle. Use synthetic data with disposable databases for score tests. Recheck the [score matrix](docs/requirements-traceability.md#quiz-matrix) and live Chrome journey after changes to the gate.
+- Compare the selected version’s reviewed facts to the match snapshot before inference. Lock and recheck the same indexed revision at publication. Exercise source changes, malformed private grading data and cleanup using the [Phase 7 tests](docs/testing-strategy.md#phase-7-tailoring-tests).
+
 ## Permanent testing and code quality requirements
 
 - Follow the [testing strategy](docs/testing-strategy.md) for every phase. Identify affected requirements and test both successful and failed operations. Reproduce a bug with a regression test where practical. Preserve existing coverage, keep assertions meaningful and fix the cause of failures.

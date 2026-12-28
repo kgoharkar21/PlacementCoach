@@ -55,14 +55,14 @@ export function StudentNav() {
         aria-label="Student"
         className="flex flex-wrap items-center gap-3 text-sm font-semibold max-sm:w-full sm:gap-8"
       >
-        {["dashboard", "profile", "resumes", "jobs", "learning"].map((item) => (
+        {["dashboard", "profile", "resumes", "jobs", "learning", "resume-tailor"].map((item) => (
           <a
             key={item}
             href={"/" + item}
             aria-current={path.split("/")[1] === item ? "page" : undefined}
             className="capitalize text-muted hover:text-brand aria-[current=page]:text-brand"
           >
-            {item}
+            {item.replace("-", " ")}
           </a>
         ))}
         <button

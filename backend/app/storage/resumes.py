@@ -10,12 +10,15 @@ class PrivateFiles(Protocol):
 
 
 class LocalFiles:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, extension: str = ".pdf"):
+        if extension not in (".pdf", ".docx"):
+            raise ValueError("Unsupported private format")
+        self.extension = extension
         self.root = root
 
     def _path(self, key: UUID) -> Path:
         # Only server-generated UUIDs reach this boundary.
-        return self.root / (key.hex + ".pdf")
+        return self.root / (key.hex + self.extension)
 
     def save(self, key: UUID, stream: BinaryIO, limit: int) -> int:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)

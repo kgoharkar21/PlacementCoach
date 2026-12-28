@@ -17,8 +17,6 @@ import { requireProfile } from "@/lib/server-api";
 
 export const metadata = { title: "Dashboard | CareerPilot AI" };
 const modules = [
-  ["AI Resume Tailor", PenLine],
-
   ["Interview Coach", MessagesSquare],
   ["Application Tracker", ClipboardList],
   ["AI Career Assistant", MessageCircle],
@@ -79,7 +77,7 @@ export default async function Dashboard() {
               <h3 className="text-[15px] font-semibold">Job Matcher</h3>
             </Link>
           </li>
-          {([["Skill Gap Analyzer", ChartNoAxesColumn, "/learning"], ["Learning Roadmap", Map, "/learning?tab=plans"]] as const).map(([label, Icon, href]) => (
+          {([["Skill Gap Analyzer", ChartNoAxesColumn, "/learning"], ["Learning Roadmap", Map, "/learning?tab=plans"], ["AI Resume Tailor", PenLine, "/resume-tailor"]] as const).map(([label, Icon, href]) => (
             <li key={label}>
               <Link prefetch={false} href={href} className="block h-full rounded-2xl border border-blue-200 bg-white p-5 text-brand hover:bg-blue-50">
                 <span className="mb-4 flex items-center justify-between">

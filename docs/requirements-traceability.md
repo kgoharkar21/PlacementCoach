@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Phase 6 local implementation.** See [learning evidence](test-results.md#phase-6-results) and [D29–D31](decisions.md). See [Phase 5 checks](test-results.md#phase-5-results) and [decisions D26–D28](decisions.md). F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Private study text is supported. Shared sources and F15–F27 remain unbuilt. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
+**Phase 7 local implementation.** See [tailoring evidence](test-results.md#phase-7-results) and [D32–D34](decisions.md). See [learning evidence](test-results.md#phase-6-results) and [D29–D31](decisions.md). See [Phase 5 checks](test-results.md#phase-5-results) and [decisions D26–D28](decisions.md). F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Private study text is supported. Shared sources and F22–F27 remain unbuilt. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -13,7 +13,7 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Verified locally · Compose and CI unrun |
 | F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Verified locally · FastAPI Users |
 | F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Phase 2 fields verified · matching snapshots supported for confirmed skills and education · broader fields pending |
-| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · Job Matcher available · learning links available · four upcoming modules, activity and settings pending |
+| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · Job Matcher available · learning links available · Resume Tailor available · three upcoming modules, activity and settings pending |
 | F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Verified locally · owner-only uploads, listing, preview and version history |
 | F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Verified locally · deterministic baseline and explicit review, no OCR or live AI |
 | F07 | §§9.2, 13 · P3 | Pack + D18 | Replace or delete a source. Retain sources until a permanent policy is approved. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Source and version trash hides retained evidence, restoration tested · permanent erasure pending |
@@ -24,13 +24,13 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F12 | §§0, 6.3 · P5 | Pack | If a percentage is used, publish and test its calculation. Explain limitations. No ATS, shortlisting or hiring guarantees. | Counts only · no score or probability |
 | F13 | §§6.4, 7 · P6 | Core | Rank demonstrated, partial and outstanding requirements using importance, prerequisites and stated availability. Build a time-bounded roadmap with weekly milestones, daily or scheduled tasks, topics, objectives, resources, effort, exercises, suggested projects and completion criteria. | Verified locally · bounded Qwen activities and approved private notes · D29–D31 |
 | F14 | §§4, 6.4 · P6 | Core + Pack | Let the student accept, edit, reorder or dismiss tasks before saving. Update due dates, status, completion time and progress. Regenerate only with approval. Verify persistence and user isolation. | Verified locally · versioned drafts, progress and isolation |
-| F15 | §§6.5, 7, 11 · P7 | Core + Pack | Run the LangGraph tailoring workflow from one existing source, analyzed JD and reviewed profile. Reorder relevant projects and skills, improve clarity and use accurate JD wording in ATS-friendly output. | Unbuilt |
-| F16 | §§8, 11, 14 · P7 | Core | Map every claim to supported facts or approved corrections. Detect added skills, stacks, false roles, employers, internships, projects, achievements, metrics, dates, degrees and certifications. Block preview until removed or corrected and revalidated. Show unsupported requirements as gaps. | Unbuilt |
-| F17 | §§6.5, 9, 11 · P7 | Core | Persist immutable version ID and number, source and JD IDs, profile snapshot, structured content, hash, evidence, validation report, generation time, private export references and unlock state. Editing or regeneration starts a new locked version and quiz. | Unbuilt |
-| F18 | §§4, 11 · P7 | Core | Show read-only preview, evidence, changes and lock reason after validation. Disable export while locked and explain copying limitations. No direct file link. Confirm direct API denial. | Unbuilt |
-| F19 | §§6.6, 12 · P7 | Core + Baseline | One active quiz per version, exactly five questions grounded in projects, technologies, changes and claim ownership, JD fit and gaps. Validate clear answer keys. Single-answer MCQs are proposed. Keep answers private before submission. | Unbuilt |
-| F20 | §§9, 12–13 · P7 | Core + Pack | Server validates five answers, grades privately, rate-limits and records attempts with revision, answers, score, result and time. Return explanations. Permit unlimited retakes. Verify the full matrix below. | Unbuilt |
-| F21 | §§6.6, 11–13 · P7 | Core | Check session, owner, exact version, matching pass, idempotent unlock, format and private file existence before PDF or DOCX delivery. Reject foreign or stale grants, forged state and guessed URLs. | Unbuilt |
+| F15 | §§6.5, 7, 11 · P7 | Core + Pack | Run the LangGraph tailoring workflow from one existing source, analyzed JD and reviewed profile. Reorder relevant projects and skills, improve clarity and use accurate JD wording in ATS-friendly output. | Verified locally · LangGraph with the existing match, source and local writer |
+| F16 | §§8, 11, 14 · P7 | Core | Map every claim to supported facts or approved corrections. Detect added skills, stacks, false roles, employers, internships, projects, achievements, metrics, dates, degrees and certifications. Block preview until removed or corrected and revalidated. Show unsupported requirements as gaps. | Verified locally · Reviewed fields and references only · synthetic mutation tests |
+| F17 | §§6.5, 9, 11 · P7 | Core | Persist immutable version ID and number, source and JD IDs, profile snapshot, structured content, hash, evidence, validation report, generation time, private export references and unlock state. Editing or regeneration starts a new locked version and quiz. | Verified locally · Immutable numbered versions and locked edits |
+| F18 | §§4, 11 · P7 | Core | Show read-only preview, evidence, changes and lock reason after validation. Disable export while locked and explain copying limitations. No direct file link. Confirm direct API denial. | Verified locally · Protected evidence and preview · direct denial tested |
+| F19 | §§6.6, 12 · P7 | Core + Pack | One active quiz per version, exactly five questions grounded in projects, technologies, changes and claim ownership, JD fit and gaps. Validate clear answer keys. Use single-answer MCQs. Keep answers private before submission. | Verified locally · Five version-specific MCQs · private grading data |
+| F20 | §§9, 12–13 · P7 | Core + Pack | Server validates five answers, grades privately, rate-limits and records attempts with revision, answers, score, result and time. Return explanations. Permit unlimited retakes. Verify the full matrix below. | Verified locally · All six scores, replay, retakes and concurrent passes |
+| F21 | §§6.6, 11–13 · P7 | Core | Check session, owner, exact version, matching pass, idempotent unlock, format and private file existence before PDF or DOCX delivery. Reject foreign or stale grants, forged state and guessed URLs. | Verified locally · Both formats, matching pass and grant, foreign IDs and missing files |
 | F22 | §§4, 6.7 · P8 | Core + Pack | Choose role, JD, difficulty, focus and technical, HR, mixed or project-based practice. Use profile, resume and approved RAG resources. Save session, question plan and one answer at a time. Verify a complete text session. | Unbuilt |
 | F23 | §§6.7, 7 · P8 | Core + Pack | Apply a stated rubric for correctness, completeness, clarity, relevance, structure and reasoning. Show strengths, omissions, improved answer, uncertainty and follow-up practice. Review progress across attempts and convert weaknesses into learning tasks. Avoid hiring judgments. | Unbuilt |
 | F24 | §§4, 6.8 · P9 | Core + Pack | Create, read, update and delete own applications with company, role, optional JD, applied date, deadline, status, rounds, notes, next action and related version. Verify timestamped event history, list, dashboard, progress and company, role, status and date filters. | Unbuilt |
@@ -42,17 +42,76 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 
 | ID | Source | Verification target | Status |
 | --- | --- | --- | --- |
-| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · desktop and mobile account, library, Job Matcher and learning flows |
-| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped learning and JD history, 202 run status, validation, retries and migrations |
-| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded P5 and P6 graphs with run IDs, expiry and safe failures · wider workflows pending |
-| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · JD, report, version, document, plan, task and session isolation tested · RLS and future resources pending |
+| S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · desktop and mobile account, library, Job Matcher, learning and tailoring flows |
+| S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped tailoring, learning and JD history, 202 run status, validation, retries and migrations |
+| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded P5, P6 and P7 graphs with run IDs, expiry and safe failures · wider workflows pending |
+| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · JD, report, version, document, plan, task, tailored version, quiz, grant and session isolation tested · RLS and future resources pending |
 | S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · local-only inference, injection cases, private storage, no-store and trash tested |
-| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Local learning, matching and retrieval evaluations · release verification pending |
+| S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Local tailoring, learning, matching and retrieval evaluations · release verification pending |
 | S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 7 verification
+
+The supplied Phase 7 request covers F15–F21 and AC-06 through AC-14. S01–S06 also apply. See the [contract](architecture.md#resume-tailor), [tests](testing-strategy.md#phase-7-tailoring-tests), [execution evidence](test-results.md#phase-7-results) and [D32–D34](decisions.md). Update PDF §§6.5–6.6, 9–13 and 18.1 in the next revision for version grouping, both download checks, single-answer questions and unlimited retakes. Retain the original five-question threshold. The PDF is unchanged.
+
+## Phase 7 files
+
+Relative to the Phase 6 commit. The checkout already contained uncommitted backend, migration, frontend, test, architecture, decision and contributor work. This review retained it and extended the evidence checks, failure handling, quiz generation, navigation, tests and documentation.
+
+New paths (18)
+
+```text
+backend/app/agents/tailor.py
+backend/app/api/routes/tailor.py
+backend/app/repositories/tailor.py
+backend/app/schemas/tailor.py
+backend/app/services/exports.py
+backend/app/services/quiz.py
+backend/app/services/tailor.py
+backend/migrations/versions/0007_tailor_tailor.py
+backend/tests/tailor_eval.py
+backend/tests/test_tailor.py
+frontend/app/(student)/resume-tailor/[id]/page.tsx
+frontend/app/(student)/resume-tailor/error.tsx
+frontend/app/(student)/resume-tailor/loading.tsx
+frontend/app/(student)/resume-tailor/not-found.tsx
+frontend/app/(student)/resume-tailor/page.tsx
+frontend/components/tailor/gate.tsx
+frontend/components/tailor/generate.tsx
+frontend/lib/tailor.ts
+```
+
+Modified paths (23)
+
+```text
+AGENTS.md
+README.md
+backend/app/core/identity.py
+backend/app/main.py
+backend/app/models/__init__.py
+backend/app/services/pdf_worker.py
+backend/app/services/resume_parser.py
+backend/app/storage/resumes.py
+backend/mypy.ini
+backend/requirements.txt
+docs/architecture.md
+docs/decisions.md
+docs/implementation-roadmap.md
+docs/requirements-traceability.md
+docs/test-results.md
+docs/testing-strategy.md
+frontend/account-tests/accounts.spec.ts
+frontend/account-tests/jobs.spec.ts
+frontend/app/(student)/dashboard/page.tsx
+frontend/app/(student)/jobs/[jobId]/analysis/[matchId]/page.tsx
+frontend/app/(student)/resumes/page.tsx
+frontend/app/api/v1/[...path]/route.ts
+frontend/components/student-nav.tsx
+```
 
 ## Phase 6 verification
 
-The user’s 26 December Phase 6 request implements F13–F14 and AC-05 in pack order. Keep the D26 evidence rules, new D29–D31 clarification and plan decisions and updated study scope for F08–F09. F04 and S01–S06 have partial product coverage. Revise PDF §§6.4, 8–10, 16 and 19 as recorded in [decisions](decisions.md). The source PDF is unchanged. See [API and lifecycle](architecture.md#learning-roadmap), [test methodology](testing-strategy.md#phase-6-learning-tests) and [results](test-results.md#phase-6-results). P7 and later phases have not started.
+The user’s 26 December Phase 6 request implements F13–F14 and AC-05 in pack order. Keep the D26 evidence rules, new D29–D31 clarification and plan decisions and updated study scope for F08–F09. F04 and S01–S06 have partial product coverage. Revise PDF §§6.4, 8–10, 16 and 19 as recorded in [decisions](decisions.md). The source PDF is unchanged. See [API and lifecycle](architecture.md#learning-roadmap), [test methodology](testing-strategy.md#phase-6-learning-tests) and [results](test-results.md#phase-6-results). At the Phase 6 milestone P7 had not started.
 
 ## Phase 6 files
 
@@ -393,19 +452,19 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 | AC-03 | F10 | Pasted JD yields responsibilities and required/preferred skills. | Passed locally on labeled fixtures · see extraction limits |
 | AC-04 | F11 | Every requirement labeled with evidence or an explanation. | Passed locally on synthetic cases including partial and explicit confirmation |
 | AC-05 | F13–F14 | Review a plan and persist task completion. | Passed locally · [API and live Chrome](test-results.md#phase-6-results) |
-| AC-06 | F15, F17 | Tailored version uses selected resume and JD. | Not run |
-| AC-07 | F16 | Validator detects unsupported claims and prevents fabrication. | Not run |
-| AC-08 | F18, F21 | Preview accessible, export denied before pass. | Not run |
-| AC-09 | F19 | Active version quiz has exactly five questions. | Not run |
-| AC-10 | F20–F21 | 3/5 fails, no grant and direct request denied. | Not run |
-| AC-11 | F20–F21 | 4/5 passes and permits exact version download. | Not run |
-| AC-12 | F20–F21 | 5/5 passes and permits exact version download. | Not run |
-| AC-13 | F17, F21 | Passing A leaves regenerated B locked. | Not run |
-| AC-14 | F20–F21 | Client state or forged score/pass flag cannot grant access. | Not run |
+| AC-06 | F15, F17 | Tailored version uses selected resume and JD. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-07 | F16 | Validator detects unsupported claims and prevents fabrication. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-08 | F18, F21 | Preview accessible, export denied before pass. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-09 | F19 | Active version quiz has exactly five questions. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-10 | F20–F21 | 3/5 fails, no grant and direct request denied. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-11 | F20–F21 | 4/5 passes and permits exact version download. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-12 | F20–F21 | 5/5 passes and permits exact version download. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-13 | F17, F21 | Passing A leaves regenerated B locked. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
+| AC-14 | F20–F21 | Client state or forged score/pass flag cannot grant access. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
 | AC-15 | F22–F23 | Answers persist and feedback follows rubric. | Not run |
 | AC-16 | F24–F25 | Owner creates, updates and views applications and events. | Not run |
 | AC-17 | F26–F27 | Private retrieval scoped and used sources cited. | Not run |
-| AC-18 | S03 | Long workflows expose run ID, state and safe errors. | Partial · Job Matcher and learning tested, later workflows pending |
+| AC-18 | S03 | Long workflows expose run ID, state and safe errors. | Partial · Job Matcher, learning and tailoring tested, later workflows pending |
 
 ## Quiz matrix
 
@@ -413,12 +472,12 @@ Test each case independently with a previously locked version, authenticated own
 
 | Correct | Server result | Unlock for this version | Direct download | Test status |
 | --- | --- | --- | --- | --- |
-| 0/5 | Fail | None | Denied | Not run |
-| 1/5 | Fail | None | Denied | Not run |
-| 2/5 | Fail | None | Denied | Not run |
-| 3/5 | Fail | None | Denied | Not run |
-| 4/5 | Pass | Granted | Allowed | Not run |
-| 5/5 | Pass | Granted | Allowed | Not run |
+| 0/5 | Fail | None | Denied | Passed · PDF and DOCX |
+| 1/5 | Fail | None | Denied | Passed · PDF and DOCX |
+| 2/5 | Fail | None | Denied | Passed · PDF and DOCX |
+| 3/5 | Fail | None | Denied | Passed · PDF and DOCX |
+| 4/5 | Pass | Granted | Allowed | Passed · PDF and DOCX |
+| 5/5 | Pass | Granted | Allowed | Passed · PDF and DOCX |
 
 Also exercise failed then passing retakes, repeat submissions, malformed answers, wrong quiz revision, foreign user, old attempt against a new version, edit and regeneration, missing object, unavailable quiz service and storage outage. No failure may create an entitlement.
 
