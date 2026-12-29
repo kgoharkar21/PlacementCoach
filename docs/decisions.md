@@ -4,6 +4,18 @@
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
 
+## Phase 8 decisions · 28 December 2026
+
+| ID | Decision and source | Consequences |
+| --- | --- | --- |
+| D35 | Phase 8 request §§2–6 clarifies PDF §§6.7 and 16. Include project practice, optional profile-only practice and 5–10 questions. | Default to five as a reversible setting. A selected completed report fixes the JD and original version. Profile-only practice may use explicitly reviewed skills. No change to the P7 quiz. |
+| D36 | Phase 8 §§7–11 require interpretable feedback and comparable history. | Use five equally weighted dimensions tailored to each category. Treat uncertain judgments as guidance. Keep generation and evaluation separate with a durable answer loop. Compare identical configurations and rubric versions. Mark topics below 70 for practice as a reversible display choice. Validate this threshold with learners. |
+| D37 | Phase 8 §9 includes profile-only practice. P6 plans require an actual match, time budget and approval. | Keep interview exercises in a separate Learning list, check existing tasks before acceptance and preserve all scheduled plans. Add these defaults and the APIs to PDF §§6.7, 9–10 and 18.1 at revision. |
+
+**29 December 2026 · Phase 8 review.** The supplied text Interview Coach request confirms D35–D37 and adds detail to PDF §6.7. A full set of five focus topics can share the last question with a JD criterion. General role examples are exercises only. They do not establish job requirements. For §§11 and 17 of the request, admit one active planning or evaluation run per student across creation, final submission and retry. A busy response leaves the question open. Reuse the selected match and lock its reviewed, indexed revision before publication. These are local implementation defaults. Carry them and the practice-only scoring explanation into the next PDF revision. The source PDF and quiz policy are unchanged.
+
+**Evaluation revision · 29 December 2026.** The live contrast check for request §§7 and 10 found that the initial model format assigned zero to both example answers. Use an evidence-first evaluation with explicit rating anchors and version it as `coach-v2`. Keep weights and uncertainty labels, save the actual version on completion, and exclude earlier versions from comparisons. This local correction needs broader validation before deployment.
+
 ## Phase 7 decisions · 26 December 2026
 
 | ID | Decision and source | Consequences |
@@ -140,4 +152,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-25 | The user authorized Phase 4, pgvector and local model downloads. D22–D25 resolve the retrieval provider question. At that milestone Phase 5 awaited approval. |
 | 2026-12-25 | The user requested P5. D26–D28 cover matching and clarify the missing definition. At that milestone Phase 6 was deferred. |
 | 2026-12-26 | The user requested P6. D29–D31 cover learning. At that milestone P7 awaited approval. |
-| 2026-12-26 | The user requested P7. D32–D34 cover the tailored resume and quiz. P8 awaits authorization. |
+| 2026-12-26 | The user requested P7. D32–D34 cover the tailored resume and quiz. At that milestone P8 awaited authorization. |
+| 2026-12-28 | The user requested Phase 8 text interviews. D35–D37 cover source selection, rubric and optional exercises. Stop for review before Phase 9. |

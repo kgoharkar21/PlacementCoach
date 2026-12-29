@@ -1,10 +1,10 @@
 # CareerPilot AI
 
-CareerPilot AI supports student accounts, private profiles, a PDF resume library, retrieval for confirmed versions, job matching, learning roadmaps and [AI Resume Tailor](#ai-resume-tailor). Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) checks FastAPI and PostgreSQL on load and manual refresh.
+CareerPilot AI supports student accounts, private profiles, a PDF resume library, retrieval for confirmed versions, job matching, learning roadmaps, [AI Resume Tailor](#ai-resume-tailor) and [Interview Coach](#interview-coach). Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) checks FastAPI and PostgreSQL on load and manual refresh.
 
-## Upgrading from Phases 1–6
+## Upgrading from Phases 1–7
 
-Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt` for dependencies including ReportLab and python-docx. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations through `0007_tailor` and restart both servers. No external identity account, API key or email service is required.
+Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt` for dependencies including ReportLab and python-docx. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations through `0008_interviews` and restart both servers. No external identity account, API key or email service is required.
 
 ## First-time setup
 
@@ -93,7 +93,7 @@ Open [system status](http://127.0.0.1:3000), [Swagger UI](http://127.0.0.1:8000/
 
 ## Using a student account
 
-Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. The three future tools are labeled **Coming soon**.
+Register with a full name, email and matching password of 12–128 characters. Sign in to open optional [profile setup](http://127.0.0.1:3000/profile). Skip it or enter education and career preferences, then open the [dashboard](http://127.0.0.1:3000/dashboard). Later sign-ins open the dashboard directly. Blank sections contain no invented history. Open **Resume Library** to manage source documents. Application Tracker and AI Career Assistant are labeled **Coming soon**.
 
 FastAPI Users manages passwords. A persistent, HttpOnly, Secure, SameSite=Lax cookie identifies a PostgreSQL session. Use the same frontend origin throughout the session. Local Chrome tests used `http://127.0.0.1:3000`. Use HTTPS away from the local loopback context. Sign out revokes the current session. Other tabs in the same browser receive an account-change notification.
 
@@ -137,7 +137,7 @@ await rag("query", { query: "Which technical skills are listed?" })
 
 ## Job Matcher
 
-Install the [local providers](#local-retrieval-models) and enable both switches for analysis. The normal backend dependencies include LangGraph. Apply migrations through `0007_tailor` as in [startup](#start-the-application). Open [Job Matcher](http://127.0.0.1:3000/jobs) after signing in. Confirm a readable version in the Resume Library and allow indexing to finish. For a legacy version, use [backfill](#verify-retrieval).
+Install the [local providers](#local-retrieval-models) and enable both switches for analysis. The normal backend dependencies include LangGraph. Apply migrations through `0008_interviews` as in [startup](#start-the-application). Open [Job Matcher](http://127.0.0.1:3000/jobs) after signing in. Confirm a readable version in the Resume Library and allow indexing to finish. For a legacy version, use [backfill](#verify-retrieval).
 
 Paste a posting or import a text PDF and review the extracted text. The PDF is temporary. Optional URLs stay inert. Save up to 12,000 characters. For reliable extraction use short lines, for example
 
@@ -187,6 +187,23 @@ Take the five-question quiz and review the explanations. Scores of 0–3 leave a
 
 For the live timing and SQL check, run `.\.venv\Scripts\python.exe -m tests.tailor_eval` from `backend` using the installed models. The [live browser command](#job-matcher) includes tailoring. See the [contract](docs/architecture.md#resume-tailor) and [local results](docs/test-results.md#phase-7-results).
 
+## Interview Coach
+
+Apply `0008_interviews`, enable both [local models](#local-retrieval-models) and restart the API and web server. Open [Interview Coach](http://127.0.0.1:3000/interviews) on the dashboard. Choose a role and optionally confirm profile skills or select a saved analyzed match. The match fixes both the JD and the reviewed original version. Use Job Matcher first if a JD has no completed analysis.
+
+Choose technical, HR, project or mixed practice, the difficulty and 5–10 questions. Optional topics are comma-separated. Submit one text response at a time. Return from history to resume saved work. Evaluation can take several minutes on CPU. Retry a failed run from the session. When source details have changed, review them and select a fresh report.
+
+Review feedback and verify AI suggestions independently. Compare similar sessions, approve a suggested task or dismiss it. Find approved exercises under Learning → Interview practice. They leave your scheduled roadmap intact. See the [contract](docs/architecture.md#interview-coach) and [results](docs/test-results.md#phase-8-results).
+
+After building the frontend, run the following from `backend` with local PostgreSQL and model files available. Set `$env:BROWSER_CHANNEL='chrome'` to use installed Chrome.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_interviews.py
+.\.venv\Scripts\python.exe -m tests.interview_eval --contrast
+.\.venv\Scripts\python.exe -m tests.interview_eval
+.\.venv\Scripts\python.exe -m tests.browser --interviews
+```
+
 ## Environment variables
 
 | File | Variable | Purpose |
@@ -226,7 +243,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Revision `0005_jobs` adds `job_descriptions`, `job_matches` and exact-version ownership constraints. Revision `0006_learning` adds same-owner learning records and a distinct private study source. Its downgrade requires resolving retained study notes first. Revision `0007_tailor` adds immutable tailored versions, quizzes, attempts and grants. Downgrades discard the corresponding database records and do not manage private files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
+Revision `0002_student_accounts` follows `0001_foundation` and creates `auth_users`, `auth_sessions` and `student_profiles`. Revision `0003_resume_library` adds `resumes` and `resume_versions`. Revision `0004_rag_documents` enables pgvector and adds `documents` and `document_chunks`. Revision `0005_jobs` adds `job_descriptions`, `job_matches` and exact-version ownership constraints. Revision `0006_learning` adds same-owner learning records and a distinct private study source. Its downgrade requires resolving retained study notes first. Revision `0007_tailor` adds immutable tailored versions, quizzes, attempts and grants. Revision `0008_interviews` adds text interview sessions, answers and optional practice tasks. Downgrades discard the corresponding database records and do not manage private files. Back up both stores together. The test helper checks upgrade, drift, downgrade and re-upgrade on a fresh loopback database. Account tests require a local role with permission to create and drop its own test databases. Keep production credentials out of this workflow.
 
 For the browser suite, keep FastAPI and PostgreSQL running. Playwright starts Next.js if needed. From the root, use installed Chrome on Windows.
 
@@ -252,6 +269,6 @@ The runner starts an isolated test API and a Next.js production server with a 25
 
 ## Scope and verification limits
 
-Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, interviews, application tracking and the career assistant remain unimplemented.
+Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, voice and video interviews, application tracking and the career assistant remain unimplemented.
 
 See [architecture](docs/architecture.md), [decisions](docs/decisions.md), [traceability and results](docs/requirements-traceability.md) and [implementation order](docs/implementation-roadmap.md).

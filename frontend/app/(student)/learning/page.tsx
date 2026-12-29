@@ -49,6 +49,7 @@ export default async function Learning({ searchParams }: PageProps<"/learning">)
         >
           <BookOpen className="inline" size={18} /> Saved plans
         </a>
+        <a className={link} href="/learning/practice">Interview practice</a>
       </nav>
       <section className="panel divide-y divide-line">
         {!data.items.length && (

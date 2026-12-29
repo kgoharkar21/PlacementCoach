@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1–7 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–8 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -141,7 +141,7 @@ Paths follow PDF §4.2 as suggestions. The experience must cover the behaviors r
 | `/resume-tailor` | Select one existing source and one analyzed JD. Track generation. |
 | `/resume-tailor/[id]` | Inspect read-only content, changes, evidence, validation and reason for lock. No export while locked. |
 | Quiz panel on the version page | Answer five questions with progress. Review score, explanations, retake and authorized export actions. |
-| `/interviews`, `/interviews/[id]`, `/interviews/[id]/feedback` | Choose role, JD, mode, topic and difficulty. Answer one question at a time and review evaluation, practice and history. |
+| `/interviews`, `/interviews/new`, `/interviews/[id]`, `/learning/practice` | Choose role, JD, mode, topic and difficulty. Answer one question at a time and review evaluation, practice and history. |
 | `/applications`, `/applications/[id]` | Filter list and progress dashboard. Edit records, rounds, events, deadlines, linked version, next action and notes. |
 | `/career-assistant` | Inspect conversation history, document scope, citations and requests for confirmation. |
 | `/settings` | Manage account, privacy, data controls and connected model settings where supported. |
@@ -150,7 +150,7 @@ Use consistent responsive components, spacing, typography and colors. Provide ke
 
 ## Backend contract
 
-The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. See [Learning roadmap](#learning-roadmap) and [Resume Tailor](#resume-tailor) for P6 and P7 operations. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
+The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemented account and resume contracts above supersede the suggested profile and library routes. The Job Matcher contract below supersedes the suggested singular match route. See [Learning roadmap](#learning-roadmap) and [Resume Tailor](#resume-tailor) for P6 and P7 operations and [Interview Coach](#interview-api) for P8. Other product routes are pending. Resolve resource IDs within the authenticated scope, including every linked ID in a request body.
 
 | Group | Suggested operations | Responsibility |
 | --- | --- | --- |
@@ -190,8 +190,9 @@ PDF §9 lists 21 logical tables. The auth provider supplies user identity. Scope
 | `resume_quizzes` | One active quiz per tailored version. Fixed questions and private key. |
 | `quiz_attempts` | User and exact quiz revision, answers, score, pass flag and submission time. Many attempts per quiz. |
 | `resume_unlocks` | Unique entitlement per user and immutable version referencing a matching passing attempt and unlock time. |
-| `interview_sessions` | User, JD, resume, role, mode, difficulty, topics, question plan and status. |
-| `interview_answers` | Session, question, response and structured evaluation. |
+| `interview_sessions` | User, optional match, settings, private plan, run, progress, score and structured result. |
+| `interview_answers` | Owner, session, question, position, response, submission key and timestamp. |
+| `interview_practice` | Owner, session, answer, topic, exercise, decision and completion time. |
 | `applications` | User, company, role, optional JD, linked resume version, application date, deadline, status, notes and next action. |
 | `application_events` | Many per application. Timestamped status changes, rounds and activity notes. |
 | `conversations` | User, title and creation time. |
@@ -334,6 +335,56 @@ Invalid session returns 401. Bad origin and locked downloads return 403. Foreign
 The [quiz service](../backend/app/services/quiz.py) uses version content, field paths, order and saved JD classifications. Each question has a single correct option, explanation and reference. Reject publication if five distinct questions cannot be formed. The grade path loads the private key under the owned version lock, validates the exact set and membership of all answers and calculates the score. Each new submission stores answers in quiz_attempts with a unique request key. Identical retries return the same attempt. Conflicting reuse fails. After 30 accepted attempts per version in a rolling minute, wait before retrying. No lifetime cap.
 
 The same transaction writes one resume_unlocks grant on the first 4/5 or 5/5. Its composite FK requires a passing attempt for this exact version and owner. Failed attempts stay in history. A later failure cannot revoke a prior pass. Every download joins the grant back to that attempt, checks the score and visibility, reads only the selected format within a 5 MiB bound and verifies SHA-256 before streaming. A missing grant or pass denies access. A new version always starts locked. See [decisions D32–D34](decisions.md) and the [test record](test-results.md#phase-7-results).
+
+## Interview Coach
+
+P8 implements F22–F23. The dashboard and student navigation open `/interviews`. History and actual total, active and completed counts are owner-filtered. The setup page at `/interviews/new` offers profile roles and custom text, optional confirmed skills or one paged P5 match. The session page at `/interviews/[id]` renders the current state and, once completed, its feedback. Learning links to `/learning/practice`. See [D35–D37](decisions.md), [verification](testing-strategy.md#phase-8-interview-tests) and [measurements](test-results.md#phase-8-results).
+
+### Interview API
+
+All operations sit under `/api/v1/interviews`. FastAPI verifies the student and request origin, uses typed projections and sets private no-store caching. The Next.js server reads private details. Browser writes and status reads use the existing same-origin allowlist. IDs below are UUIDs.
+
+| Method and relative path | Result |
+| --- | --- |
+| POST collection | Start once per owner and request ID. Accept role, kind, difficulty, optional focus, count and optional match ID or confirmed profile timestamp. Active work returns 202, run ID and status location. |
+| GET collection, GET `/stats` | Ten history records per page with more flag and optional role substring, kind and day in UTC. Counts require no plan or transcript load. |
+| GET `/{id}`, GET `/{id}/status` | Resume with at most one question. Status omits question text. Return stage, index, evaluated count, run ID, timestamps, safe failure code and score when available. |
+| POST `/{id}/answers` | Require current question ID, request ID and 1–1500 characters. Persist and advance, returning 200 or 202 for final evaluation. |
+| POST `/{id}/transition` | Supply current run ID and retry a failure or abandon unfinished work. A retry receives a new run ID. |
+| GET `/{id}/feedback` | Return the completed review, saved answers, approved note titles, comparison and current recommendations. |
+| POST `/{id}/practice/{answer_id}`, GET `/practice` | Accept, dismiss, complete or reopen an eligible exercise. List accepted and completed tasks ten per page. |
+
+Unavailable or foreign resources return 404. A stale or incompatible transition returns 409, invalid input 422 and admission limits 429. Authentication remains mandatory. The student cannot submit a score, status, owner or task body.
+
+### Interview lifecycle and retrieval
+
+[Migration 0008](../backend/migrations/versions/0008_interviews_coach.py) adds interview_sessions, interview_answers and interview_practice. Composite foreign keys bind every child and optional match to its owner. The immutable match resolves the JD revision and original resume version. The session stores settings, run, rubric, comparison signature, timestamps and progress. Deferred JSONB holds a bounded private plan and a single validated result. Indexed history reads avoid both payloads. Unique answer positions, questions and request IDs prevent duplicate advancement. Deletion of referenced rows is restricted. Trashed sources hide linked interviews, comparisons and practice until restored. Downgrading discards interview data.
+
+The [planning graph](../backend/app/agents/interviews.py) moves creating through retrieval, generation and validation. It resolves reviewed facts via the same match validation as tailoring. P6 clarifications distinguish learning gaps. The planner uses JD criteria, reviewed project titles, skills, technologies and the presence of experience. It omits full private documents. Profile skills require an explicit timestamp check. With limited evidence it labels general practice and hypothetical projects. JD criteria are topics only. The role never creates an application.
+
+Shared study retrieval batches distinct topics and skips embedding if there are no eligible notes. The materialized candidate set restricts owner, document type, version and index configuration before vector ranking. Notes require relevant text. Only scoped references are saved. The evaluator rechecks them in one batch. Treat answers, source labels and excerpts as untrusted input. Delimit records, reject instruction patterns and use server-defined grammars. Neither graph has model-controlled data tools or external writes. Tracing is disabled.
+
+The [question generator](../backend/app/services/interview_questions.py) asks Qwen for one angle per slot. Code constrains phrasing to the category, actual source topics and level, resolves repeated angles and validates uniqueness, length and category coverage. It persists all 5–10 questions, guidance and optional note references before entering in_progress. The public projection omits guidance and future questions. Five is the reversible interview default. The resume quiz is separate.
+
+Without focus or eligible source topics, technical prompts use general practice areas for the role, including frontend, backend, data and business analysis examples. With a full focus list, a JD criterion can share the last question. Planning records the index timestamp from the scoped match lookup. Publication locks the original, report and index and checks the same confirmation and index revision. If either changes the student receives a safe source error. The planner sees the presence of study material. Only the evaluator gets a short, filtered excerpt. An approved note is still untrusted.
+
+Each answer locks the owned row, checks replay and current question and updates the index in the same transaction. The final answer sets answered_at and evaluating. The second graph reads the ordered transcript, releases the connection, evaluates one answer at a time and persists progress. Only a validated aggregate becomes completed. Every graph write checks owner, run and expected status. Failures retain answers. Retry uses the saved plan for evaluation. Abandoned and completed sessions reject edits. There is no long-lived graph checkpoint containing private documents.
+
+Defaults include ten starts per owner per five minutes, a five-minute cooldown after three retries, two concurrent graph slots per process, a 65-second provider call timeout, one transient retry, one shorter retry for malformed assessments, 150 seconds for planning and 600 for evaluation. In-process tasks can be interrupted. A session or status read or another start expires active work older than twelve minutes. Polling stops after 240 checks, on exit or on error. A timed-out native call may finish in its worker thread. The application ignores stale results.
+
+Creation, retry and final submission check for another live graph under the same student profile lock. The answer path takes the profile lock before the session lock to match decision and retry ordering. A conflicting final submission returns 409 before storing or advancing the answer. The student can retry with the same key and text. The lock is released before inference. The current session row stores one run identifier at a time and one terminal result. It is not a per-attempt audit log.
+
+### Interview feedback and Learning
+
+[Rubric coach-v2](../backend/app/services/interview_feedback.py) uses five ordered dimensions per question. Technical practice covers correctness, completeness, clarity, relevance and reasoning. HR covers specificity, structure, reflection, relevance and communication. Projects cover understanding, individual contribution, technical decisions, problem solving and trade-offs. Beginner responses need a simple example, intermediate responses reasoning and a limitation, advanced responses an alternative and a measurable trade-off.
+
+The model must identify a specific point or omission before giving ratings. Local checks found identical zero ratings for both a supported SQL explanation and an unrelated answer with the earlier scores-first format. The final write stamps the actual grading version and its comparison signature, including for sessions started before an upgrade. A creation replay uses the original stored rubric. Earlier completed results stay intact and separate.
+
+Scores are strict integers. Zero means absent, incorrect or unassessable, one partial and two supported. The overall indicator is floor of ten times the total divided by answer count. Topic averages use the same rule. Full dimensions count toward strengths. Other dimensions count as improvement opportunities and recur when seen at least twice. The transcript pairs each review with the actual answer and question, explanation, possible correction, alternative response, exercise and confidence. Explicit skips and filtered instructions receive zero and low confidence without model inference. Short answers and technical answers without supporting notes also carry low confidence. Model advice may be wrong. This indicator cannot predict selection.
+
+Compare only the latest earlier visible completion with the same normalized role, kind, difficulty, length, ordered focus, source and rubric. Use the matching service’s normalized topic keys for recurring scores below 70 and gains on previously weak topics. Keep the current spelling for display. A topic can improve and still be below 70. The threshold is a display default. Individual questions and model judgments may vary.
+
+The [practice repository](../backend/app/repositories/interview_practice.py) chooses the weakest incomplete answer per normalized topic and checks outstanding tasks in visible draft and active roadmaps plus accepted interview exercises. Acceptance is serialized per owner. Decisions reference the exact interview and answer. Dismissal changes no scheduled tasks. Approved exercises can be completed and reopened from Learning without creating a fictitious JD or modifying the student's plan.
 
 ## Evidence and retrieval
 

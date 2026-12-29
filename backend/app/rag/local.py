@@ -77,7 +77,7 @@ class MiniLM:
 
 
 class Qwen:
-    """Constrained extractive QA. The model selects evidence, never writes IDs or new facts."""
+    """Local grammar-constrained inference. QA remains extractive."""
 
     def __init__(
         self, on_usage: Callable[[dict[str, int]], None] | None = None
@@ -103,9 +103,21 @@ class Qwen:
         self, instructions: str, lines: list[str], labels: list[str]
     ) -> str:
         """One constrained category per source span. The model cannot generate claims."""
+        records = {str(i): line for i, line in enumerate(lines, 1)}
+        schema = {
+            "type": "object",
+            "properties": {key: {"enum": labels} for key in records},
+            "required": list(records),
+            "additionalProperties": False,
+        }
+        return self.structured(instructions, records, schema, 32 + 12 * len(records))
+
+    def structured(
+        self, instructions: str, records: dict, schema: dict, budget: int
+    ) -> str:
+        """Run a server-defined grammar over delimited, untrusted data."""
         from llama_cpp import LlamaGrammar
 
-        records = {str(i): line for i, line in enumerate(lines, 1)}
         data = (
             json.dumps(records, ensure_ascii=False)
             .replace("<", "\\u003c")
@@ -115,13 +127,6 @@ class Qwen:
             "<|im_start|>system\n" + instructions + "<|im_end|>\n"
             "<|im_start|>user\n" + data + "<|im_end|>\n<|im_start|>assistant\n"
         )
-        schema = {
-            "type": "object",
-            "properties": {key: {"enum": labels} for key in records},
-            "required": list(records),
-            "additionalProperties": False,
-        }
-        budget = 32 + 12 * len(records)
         with self.lock:
             if len(self.model.tokenize(prompt.encode(), special=True)) + budget > 4096:
                 return "{}"

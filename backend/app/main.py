@@ -7,10 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.agents.interviews import InterviewWorkflow
 from app.agents.jobs import JobWorkflow
 from app.agents.learning import LearningWorkflow
 from app.agents.tailor import TailorWorkflow
-from app.api.routes import auth, jobs, learning, profile, rag, resumes, tailor
+from app.api.routes import (
+    auth,
+    interviews,
+    jobs,
+    learning,
+    profile,
+    rag,
+    resumes,
+    tailor,
+)
 from app.api.routes.health import router
 from app.core.config import Settings, load_settings
 from app.core.errors import configure_errors
@@ -48,6 +58,7 @@ def create_app(
         app.state.tailor = TailorWorkflow(
             app.state.indexer, Store(config.resume_storage_dir)
         )
+        app.state.interviews = InterviewWorkflow(app.state.indexer)
         app.state.jobs = JobWorkflow(app.state.indexer)
         try:
             yield
@@ -72,6 +83,7 @@ def create_app(
                 "/api/v1/profile/",
                 "/api/v1/resumes",
                 "/api/v1/rag/",
+                "/api/v1/interviews",
                 "/api/v1/jobs",
                 "/api/v1/learning",
                 "/api/v1/resume-tailors",
@@ -93,6 +105,7 @@ def create_app(
     app.include_router(profile.router, prefix="/api/v1")
     app.include_router(resumes.router, prefix="/api/v1")
     app.include_router(rag.router, prefix="/api/v1")
+    app.include_router(interviews.router, prefix="/api/v1")
     app.include_router(jobs.router, prefix="/api/v1")
     app.include_router(learning.router, prefix="/api/v1")
     app.include_router(tailor.router, prefix="/api/v1")

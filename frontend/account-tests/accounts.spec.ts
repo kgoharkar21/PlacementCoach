@@ -79,7 +79,8 @@ test("student edits a persistent profile, reloads, signs out and signs back in",
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
   await page.getByRole("link", { name: "Go to dashboard", exact: true }).click();
   await expect(page.getByText("Welcome, Test")).toBeVisible();
-  await expect(page.getByText("Coming soon")).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "Interview Coach" })).toBeVisible();
+  await expect(page.getByText("Coming soon")).toHaveCount(2);
   await expect(page.getByRole("link", { name: "AI Resume Tailor" })).toHaveAttribute("href", "/resume-tailor");
   await expect(page.getByRole("link", { name: "Skill Gap Analyzer" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Learning Roadmap" })).toBeVisible();

@@ -4,6 +4,7 @@ const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const parent = "resumes/" + id;
 const version = parent + "/versions/" + id;
 const item = "(?:" + parent + "|" + version + ")";
+const interview = "interviews/" + id;
 const job = "jobs/" + id;
 const match = job + "/matches/" + id;
 const plan = "learning/plans/" + id;
@@ -11,12 +12,12 @@ const tailor = "resume-tailors/" + id;
 const report = "learning/reports/" + id;
 const allowed: Record<string, RegExp> = {
   GET: new RegExp(
-    "^(?:" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
+    "^(?:" + interview + "/status|" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
   ),
   PUT: new RegExp("^(?:" + plan + "/tasks/" + id + "|profile/me|" + version + "/extracted-data|" + job + ")$"),
   DELETE: new RegExp("^(?:" + item + "|" + job + ")$"),
   POST: new RegExp(
-    "^(?:resume-tailors|" + tailor + "/attempts|learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
+    "^(?:interviews|" + interview + "/(?:answers|transition|practice/" + id + ")|resume-tailors|" + tailor + "/attempts|learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
       report + "/(?:confirm|priorities)|jobs|jobs/pdf|" +
       job +
       "/(?:analyze|restore)|" +
@@ -46,7 +47,7 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
   const json =
     request.method === "PUT" ||
     path.startsWith("auth/") ||
-    (request.method === "POST" && (path.startsWith("resume-tailors") || path.startsWith("jobs") || path.startsWith("learning/")) && !upload);
+    (request.method === "POST" && (path.startsWith("interviews") || path.startsWith("resume-tailors") || path.startsWith("jobs") || path.startsWith("learning/")) && !upload);
   const type = request.headers.get("content-type") || "";
   if (
     (json && !type.startsWith("application/json")) ||

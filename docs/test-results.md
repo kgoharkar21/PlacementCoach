@@ -1,5 +1,53 @@
 # CareerPilot AI test results
 
+## Phase 8 results
+
+**29 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, Next.js 16.5.3, Qwen2.5 1.5B Instruct Q4_K_M and MiniLM-L6-v2 on CPU.** These are local synthetic checks of the uncommitted Interview Coach. See [files](requirements-traceability.md#phase-8-files), [contract](architecture.md#interview-coach), [method](testing-strategy.md#phase-8-interview-tests) and [commands](../README.md#interview-coach). The Phase 1–7 sections below are historical.
+
+### Interview checks
+
+Four new tests failed before the fixes. Five selected topics dropped the last focus when a JD criterion was reserved. Lowercase spelling hid a previously weak topic. Retrying could overlap an active run. A changed resume index could still publish a plan. The first rerun passed 35 cases with ten fixture errors when PostgreSQL hit a statement timeout creating the vector extension. The unchanged migration and timeout passed on retry. All 45 interview cases then passed in 104.37 s. The subsequent suite adds anonymous and origin checks, expiry and late writes, ten-answer replay, role-only prompts and unsafe study material.
+
+The production build, integrated TypeScript, standalone `tsc --noEmit` and ESLint passed. One Python import ordering issue was corrected. Ruff lint and format checks passed across 96 files. A search of application code and production static and server bundles found neither interview prompt opening, the evaluation excerpt key nor the private quiz key marker. This checks known strings only.
+
+| Verification | Result |
+| --- | --- |
+| Backend regression | `python -m pytest -q --tb=short --durations=5` first passed 172/173. The synthetic PDF upload in `tests/test_rag.py::test_real_database_and_review` hit the parser limit. It passed alone in 24.34 s and the unchanged full rerun passed 173/173 in 637.31 s, including the 120 earlier cases and 53 interview cases. No parser limit change. |
+| Final interview checks | After the grading revision and one new upgrade regression, `python -m pytest -q tests/test_interviews.py --tb=short --durations=3` passed 54/54 in 96.66 s. The full run preceded this revision. |
+| Persistence and tools | Development `alembic current` reported `0008_interviews` and `alembic check` found no drift. Disposable PostgreSQL passed upgrade, drift check, downgrade to 0001 and re-upgrade. Mypy passed on 45 configured files and pip check found no broken dependencies. Final Ruff, ESLint and standalone TypeScript checks passed. |
+| Earlier Chrome journeys | With `BROWSER_CHANNEL=chrome`, `npm.cmd test` passed 3/3 in 28.9 s. `python -m tests.browser` passed 8/8 in 2.3 min. `python -m tests.browser --jobs` passed 5/5 in 4.3 min including learning, 3/5, 4/5, two exports and fresh locks. |
+| Interview Chrome | The first cold isolated API missed its startup deadline. The harness now waits up to 120 s for real connectivity. The next run reached registration but checked the notice before the redirect settled. Stopped the stalled disposable Next.js process and added an explicit URL wait. `python -m tests.browser --interviews` then passed 1/1 in 3.8 min on the initial rubric. Inspected the 375 px question and feedback captures. |
+
+### Feedback quality and privacy
+
+**AC-15 passed locally.** The coach-v2 Chrome repeat passed in 2.2 min. Its generic responses and one skip still received zero. The final test supplies a direct explanation and example for the first SQL question, keeps one explicit skip and asserts a positive total no higher than 80. This run passed 1/1 in 2.4 min and showed 20/100. The browser also verified a four-question setup rejection, progress, a network error with preserved input, refresh and resumption from history, five reviews, practice acceptance, completion and a reopened transcript. The final Chrome total is 17 distinct tests across four suites. Repeated runs do not increase that count.
+
+The first successful browser journey scored the SQL fixture zero. A direct check found that the local model returned five zeros for both a relevant explanation with an example and a completely unrelated answer. The revised schema requests one answer-specific observation before scores and uses explicit rating examples. `python -m tests.interview_eval --contrast` passed with 10/10 and 0/10 respectively. Both are low confidence without a study reference. This case informed the fix. Intermediate scores and partial credit still need calibration on independent examples. The version test checks that replay keeps an earlier result and the next completed interview excludes that result from comparison.
+
+The API suite checks anonymous access and disallowed origins, foreign source, session, status, answer, transition, feedback and practice IDs, invisible history and tasks, stale profile confirmation, index changes, trash, forged fields, simultaneous answer and task submissions, invalid ratings, instruction-like text and hidden guidance. It also checks failed evaluation, retry, stale run rejection, one result on final-answer replay, persistent answers and preserving scheduled plans. Model doubles replace inference only in deterministic tests. Live browser and performance runs use installed Qwen and MiniLM.
+
+### Interview performance
+
+The [live harness](../backend/tests/interview_eval.py) starts a new process with a disposable database, one synthetic owner, one approved Docker note and five mixed beginner answers for a backend developer. MiniLM indexes the note before measurement. Qwen starts cold. The counter measures async SQLAlchemy statements. Admission runs from TestClient submission to entry into the background task, including session validation. Graph time is separate, since TestClient waits for background completion. Each intermediate answer measures a full POST, excluding the next GET. History has one row. Times are milliseconds followed by SQL counts.
+
+| Operation | Baseline ms / SQL | Repeat ms / SQL | Final coach-v2 ms / SQL |
+| --- | ---: | ---: | ---: |
+| Session admission | 155.2 / 8 | 501.1 / 8 | 2209.5 / 8 |
+| Retrieval, question planning and publication | 13447.8 / 5 | 42848.2 / 5 | 31731.8 / 5 |
+| First four answer submissions | 59.9, 30.6, 26.2, 30.8 / 6 each | 153.4, 50.8, 67.7, 47.3 / 7 each | 79.5, 44.9, 42.1, 41.4 / 7 each |
+| Last answer and evaluation admission | 30.7 / 6 | 73.9 / 8 | 63.3 / 8 |
+| Evaluation and result publication | 141559.5 / 10 | 194568.5 / 10 | 167337.0 / 10 |
+| History | 290.3 / 3 | 42.4 / 3 | 62.1 / 3 |
+| Feedback | 762.4 / 8 | 248.8 / 8 | 190.4 / 8 |
+
+The final coach-v2 workload completed with six Qwen calls and 2460 total tokens. It overlapped other local checks, including the previous-phase browser suite. Each timing includes host scheduling delays. Neither the admission nor graph measurement represents browser time to first question.
+
+The repeat used six Qwen calls and 2416 tokens. Both runs completed all five reviews and resolved the owned note for every answer. Neither run measured factual accuracy. The baseline overlapped some test work. The repeat overlapped backend tests and part of the Chrome workload on the same CPU. Planning and evaluation took longer on the repeat. The SQL counts added one profile lock per answer and one final admission check. History and feedback statement counts stayed constant. No causal timing conclusion follows.
+
+The baseline used six Qwen calls and 2405 total tokens. The graph uses one planning call, batches distinct retrieval topics, skips embedding without eligible notes and reuses references for grading. There are no model calls between questions. History omits the plan, answers and result. Feedback uses bulk transcript and citation reads. The extra owner lock protects admission, and a final submission checks capacity before advancing. Timing is sensitive to machine load. These single sessions do not estimate typical latency or a speedup.
+
+**Limitations.** Feedback can be wrong. The small local model selects question angles and interprets answers, while bounded question wording and examples restrict variety. Approved notes can contain errors. Validation checks structure, scope and known unsafe patterns. It cannot guarantee semantic correctness or resistance to every instruction attack. Unassessable answers receive zero with low confidence. The 70-point topic threshold and rubric need wider calibration. Comparison requires matching settings and uses the most recent qualifying result. Accepted practice is separate from scheduled work. The worker runs in process. An interrupted run needs expiry and retry, and native calls can outlive a timeout. Sustained throughput, long histories, peak memory, real student outcomes, other browsers, Docker Compose, remote CI, staging and production remain unverified. Voice, video and Phase 9 remain outside this work.
+
 ## Phase 7 results
 
 **28 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, Next.js 16.5.3 and local CPU inference.** See the [test design](testing-strategy.md#phase-7-tailoring-tests), [changed paths](requirements-traceability.md#phase-7-files), [score matrix](requirements-traceability.md#quiz-matrix) and [commands](../README.md#verification-and-migrations). The working tree included a partial P7 implementation. All results here are from this review using synthetic documents.

@@ -53,9 +53,9 @@ export function StudentNav() {
     <>
       <nav
         aria-label="Student"
-        className="flex flex-wrap items-center gap-3 text-sm font-semibold max-sm:w-full sm:gap-8"
+        className="flex flex-wrap items-center gap-3 text-sm font-semibold max-sm:w-full sm:gap-5"
       >
-        {["dashboard", "profile", "resumes", "jobs", "learning", "resume-tailor"].map((item) => (
+        {["dashboard", "profile", "resumes", "jobs", "learning", "resume-tailor", "interviews"].map((item) => (
           <a
             key={item}
             href={"/" + item}

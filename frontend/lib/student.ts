@@ -1,5 +1,6 @@
 export type StudentProfile = {
   full_name: string;
+  updated_at: string;
   email: string;
   phone: string | null;
   college: string | null;

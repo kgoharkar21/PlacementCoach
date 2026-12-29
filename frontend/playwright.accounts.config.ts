@@ -6,7 +6,7 @@ if (process.env.API_INTERNAL_URL !== "http://127.0.0.1:8100") {
 
 export default defineConfig({
   testDir: "./account-tests",
-  testMatch: process.env.TEST_JOBS === "1" ? "jobs.spec.ts" : "accounts.spec.ts",
+  testMatch: process.env.TEST_INTERVIEWS === "1" ? "interviews.spec.ts" : process.env.TEST_JOBS === "1" ? "jobs.spec.ts" : "accounts.spec.ts",
   outputDir: "test-results/accounts",
   workers: 1,
   use: {

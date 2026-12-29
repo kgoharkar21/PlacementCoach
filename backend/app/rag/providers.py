@@ -55,6 +55,12 @@ class Providers:
     llm: LLMProvider | None = None
 
 
+class InterviewProvider(StructuredProvider, Protocol):
+    def structured(
+        self, instructions: str, records: dict, schema: dict, budget: int
+    ) -> str: ...
+
+
 class TransientError(Exception):
     """An adapter can explicitly indicate a safe retry."""
 

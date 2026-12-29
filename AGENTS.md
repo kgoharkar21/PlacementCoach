@@ -25,6 +25,14 @@ These instructions apply across this repository. CareerPilot AI is a private car
 - Preserve the public quiz projection, atomic attempt and grant transaction, and matching pass check on every download. Never put a key in a client fixture or release bundle. Use synthetic data with disposable databases for score tests. Recheck the [score matrix](docs/requirements-traceability.md#quiz-matrix) and live Chrome journey after changes to the gate.
 - Compare the selected version’s reviewed facts to the match snapshot before inference. Lock and recheck the same indexed revision at publication. Exercise source changes, malformed private grading data and cleanup using the [Phase 7 tests](docs/testing-strategy.md#phase-7-tailoring-tests).
 
+## Phase 8 implementation notes
+
+- Read [D35–D37](docs/decisions.md) and the [Interview Coach contract](docs/architecture.md#interview-coach). The interview length is configurable from five to ten. Preserve the separate five-question resume quiz and its download rules.
+- Scope interview history, transcripts, note references, comparisons and tasks to the authenticated student and visible source. Keep future questions and guidance private. Advance the locked session exactly once per current question. Compare the run ID and state on every background write.
+- Preserve submitted answers through evaluation failure. Validate ratings and compute scores in code. Treat uncertain feedback as practice guidance. Check comparable settings and require a student decision before creating an exercise. Preserve approved schedules.
+- Recheck [interview tests](docs/testing-strategy.md#phase-8-interview-tests) on disposable databases. Exercise real local inference separately from deterministic tests. Never log transcripts or prompts.
+- Keep start, retry and final-answer admission serialized per student. Check the indexed source revision under lock before publishing questions. Recheck full focus lists, normalized topic comparisons and the ten-answer replay case when changing the planner or rubric.
+
 ## Permanent testing and code quality requirements
 
 - Follow the [testing strategy](docs/testing-strategy.md) for every phase. Identify affected requirements and test both successful and failed operations. Reproduce a bug with a regression test where practical. Preserve existing coverage, keep assertions meaningful and fix the cause of failures.

@@ -517,3 +517,123 @@ class ResumeUnlock(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class InterviewSession(Base):
+    __tablename__ = "interview_sessions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["match_id", "user_id"], ["job_matches.id", "job_matches.user_id"]
+        ),
+        UniqueConstraint("id", "user_id", name="uq_interview_owner"),
+        UniqueConstraint("user_id", "request_id", name="uq_interview_request"),
+        Index("ix_interview_history", "user_id", "created_at"),
+        Index("ix_interview_compare", "user_id", "comparison", "created_at"),
+        CheckConstraint(
+            "count BETWEEN 5 AND 10 AND current_index BETWEEN 0 AND count",
+            name="interview_bounds",
+        ),
+        CheckConstraint(
+            "status IN ('creating','in_progress','evaluating','completed','failed','abandoned')",
+            name="interview_status",
+        ),
+        CheckConstraint(
+            "plan IS NULL OR jsonb_array_length(plan)=count", name="interview_plan_size"
+        ),
+        CheckConstraint(
+            "(status='completed') = (result IS NOT NULL) AND (result IS NULL OR (score IS NOT NULL AND score BETWEEN 0 AND 100 AND current_index=count AND completed_at IS NOT NULL))",
+            name="interview_result",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    match_id: Mapped[UUID | None]
+    request_id: Mapped[UUID]
+    role: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(16))
+    difficulty: Mapped[str] = mapped_column(String(16))
+    focus: Mapped[list[str]] = mapped_column(ARRAY(String(80)))
+    count: Mapped[int]
+    profile_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    comparison: Mapped[str] = mapped_column(String(64))
+    rubric: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16))
+    stage: Mapped[str] = mapped_column(String(24))
+    run_id: Mapped[UUID] = mapped_column(default=uuid4, unique=True)
+    run_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    current_index: Mapped[int] = mapped_column(default=0)
+    evaluated: Mapped[int] = mapped_column(default=0)
+    retries: Mapped[int] = mapped_column(default=0)
+    context_note: Mapped[str | None]
+    plan: Mapped[list | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
+    result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
+    score: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class InterviewAnswer(Base):
+    __tablename__ = "interview_answers"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["session_id", "user_id"],
+            ["interview_sessions.id", "interview_sessions.user_id"],
+        ),
+        UniqueConstraint(
+            "id", "session_id", "user_id", name="uq_interview_answer_owner"
+        ),
+        UniqueConstraint("session_id", "question_id", name="uq_interview_question"),
+        UniqueConstraint("session_id", "position", name="uq_interview_position"),
+        UniqueConstraint("session_id", "request_id", name="uq_interview_submission"),
+        CheckConstraint(
+            "position BETWEEN 0 AND 9 AND length(trim(body)) BETWEEN 1 AND 1500",
+            name="interview_answer_bounds",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    session_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    question_id: Mapped[UUID]
+    request_id: Mapped[UUID]
+    position: Mapped[int]
+    body: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class InterviewPractice(Base):
+    __tablename__ = "interview_practice"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["answer_id", "session_id", "user_id"],
+            [
+                "interview_answers.id",
+                "interview_answers.session_id",
+                "interview_answers.user_id",
+            ],
+        ),
+        Index("ix_practice_owner", "user_id", "status", "created_at"),
+        CheckConstraint(
+            "status IN ('accepted','dismissed','completed') AND (status='completed')=(completed_at IS NOT NULL)",
+            name="interview_practice_status",
+        ),
+    )
+    answer_id: Mapped[UUID] = mapped_column(primary_key=True)
+    session_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    topic: Mapped[str] = mapped_column(String(480))
+    canonical: Mapped[str] = mapped_column(String(500))
+    instruction: Mapped[str]
+    status: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

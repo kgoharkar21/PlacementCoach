@@ -2,7 +2,9 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 7 Resume Tailor and quiz (P7, PDF phases 5 and 6).** F15–F21 use the selected P5 match, reviewed evidence and private storage. See [the implementation](architecture.md#resume-tailor), [D32–D34](decisions.md) and [local verification](test-results.md#phase-7-results). Interviews, applications, the assistant and the separate redesign remain deferred. Stop for review before P8.
+**Current milestone — Phase 8 Interview Coach.** F22–F23 and AC-15 cover text practice, stored answers, feedback, comparable history and opt-in Learning exercises. The 29 December review includes competing runs, indexed source changes and ten-question replay. See [the contract](architecture.md#interview-coach), [D35–D37](decisions.md), [changed files](requirements-traceability.md#phase-8-files) and [local checks](test-results.md#phase-8-results). Stop for review before P9. Applications, career chat, the separate redesign, voice and video remain deferred.
+
+**Previous milestone — Phase 7 Resume Tailor and quiz (P7, PDF phases 5 and 6).** F15–F21 use the selected P5 match, reviewed evidence and private storage. See [the implementation](architecture.md#resume-tailor), [D32–D34](decisions.md) and [local verification](test-results.md#phase-7-results).
 
 ## Sequence and dependencies
 
@@ -32,7 +34,8 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 | P3–P4 | D18–D25 cover retention, scope and local models. Reassess permanent retention and limits before production. Test correction, re-indexing and deletion. | Stale evidence, surviving private chunks or untrusted instructions influencing tools. |
 | P5–P6 | D26 fixes the four labels and counts. D29–D31 cover planning inputs, approval, priorities and study material. | Unsupported claims about ability, hiring odds or study time. |
 | P7 | D32–D34 define version identity, historical grants, retakes and insufficient evidence. Review template quality and storage recovery before deployment. | Fabrication, unstable quiz keys, accidental grants and copied entitlements. |
-| P8–P10 | Validate rubrics, authorized tools, conversation scope and confirmation behavior. | Misleading feedback, data leakage or unapproved updates. |
+| P8 | D35–D37 fix the local defaults. Review answer quality, scoring calibration and CPU latency before release. | Misleading advice, incomparable scores and duplicate tasks. |
+| P9–P10 | Validate rubrics, authorized tools, conversation scope and confirmation behavior. | Misleading feedback, data leakage or unapproved updates. |
 | P11 | Check deployment limits, backup recovery, rate and token budgets, redaction and user deletion. | Production data loss, uncontrolled cost or exposure of personal information. |
 
 ## Release verification
@@ -44,4 +47,4 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 5. **Staging.** Build Docker environments, configure protected credentials and allowed origins, exercise production migrations, private storage, backup and restore, deploy web/API/worker, verify HTTPS, health, logs and error monitoring. Record deployment and recovery steps.
 6. **Handoff.** Require passing AC-01 through AC-18 and relevant security and regression tests before production. Update the README, environment reference, deployment guide and traceability. Report file changes, commands, test outcomes, known issues and unfinished items. Do not substitute fake responses for working integrations.
 
-The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 through AC-14 passed on local fixtures. AC-01 and AC-18 remain partial across the product. Other product cases are pending.
+The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 through AC-15 passed on local fixtures. AC-01 and AC-18 remain partial across the product. AC-16 and AC-17 are pending.
