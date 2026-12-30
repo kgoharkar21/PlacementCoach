@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
 
@@ -637,3 +637,155 @@ class InterviewPractice(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Application(Base):
+    __tablename__ = "applications"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_application_owner"),
+        UniqueConstraint("user_id", "request_id", name="uq_application_request"),
+        ForeignKeyConstraint(
+            ["job_id", "user_id"], ["job_descriptions.id", "job_descriptions.user_id"]
+        ),
+        ForeignKeyConstraint(
+            ["version_id", "user_id"],
+            ["tailored_resumes.id", "tailored_resumes.user_id"],
+        ),
+        CheckConstraint(
+            "status IN ('Interested','Preparing','Applied','Online Assessment','Interview','Offer','Rejected')",
+            name="application_status",
+        ),
+        Index("ix_app_status", "user_id", "status", "updated_at"),
+        Index("ix_app_recent", "user_id", "updated_at"),
+        Index("ix_app_deadline", "user_id", "deadline"),
+        Index("ix_app_applied", "user_id", "applied_at"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    request_id: Mapped[UUID]
+    company: Mapped[str] = mapped_column(String(180))
+    role: Mapped[str] = mapped_column(String(180))
+    status: Mapped[str] = mapped_column(String(24))
+    job_id: Mapped[UUID | None]
+    version_id: Mapped[UUID | None]
+    applied_at: Mapped[date | None]
+    deadline: Mapped[date | None]
+    rounds: Mapped[list[dict]] = mapped_column(JSONB)
+    notes: Mapped[str]
+    next_action: Mapped[str]
+    next_date: Mapped[date | None]
+    revision: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ApplicationEvent(Base):
+    __tablename__ = "application_events"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["application_id", "user_id"],
+            ["applications.id", "applications.user_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "user_id", "application_id", "request_id", name="uq_event_request"
+        ),
+        UniqueConstraint(
+            "user_id", "application_id", "revision", name="uq_event_revision"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    application_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    revision: Mapped[int]
+    request_id: Mapped[UUID]
+    event_type: Mapped[str]
+    details: Mapped[list[str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_conversation_owner"),
+        UniqueConstraint("user_id", "request_id", name="uq_conversation_request"),
+        Index("ix_recent_chat", "user_id", "updated_at"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("auth_users.id"))
+    request_id: Mapped[UUID]
+    title: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["conversation_id", "user_id"],
+            ["conversations.id", "conversations.user_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["application_id", "user_id"],
+            ["applications.id", "applications.user_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("user_id", "request_id", name="uq_agent_request"),
+        UniqueConstraint("id", "conversation_id", "user_id", name="uq_agent_chat"),
+        CheckConstraint(
+            "(workflow='career_chat' AND conversation_id IS NOT NULL AND application_id IS NULL) OR (workflow='application_review' AND application_id IS NOT NULL AND conversation_id IS NULL)",
+            name="agent_target",
+        ),
+        Index("ix_agent_admission", "user_id", "workflow", "started_at"),
+        Index("ix_agent_chat", "user_id", "conversation_id", "started_at"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID]
+    workflow: Mapped[str]
+    request_id: Mapped[UUID]
+    conversation_id: Mapped[UUID | None]
+    application_id: Mapped[UUID | None]
+    revision: Mapped[int | None]
+    status: Mapped[str]
+    error_code: Mapped[str | None]
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "conversation_id", "user_id"],
+            ["agent_runs.id", "agent_runs.conversation_id", "agent_runs.user_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("run_id", "role", name="uq_message_role"),
+        CheckConstraint("role IN ('user','assistant')", name="message_role"),
+        Index("ix_chat_history", "user_id", "conversation_id", "id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID]
+    conversation_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    role: Mapped[str]
+    content: Mapped[str]
+    scope: Mapped[str]
+    citations: Mapped[list[dict]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )

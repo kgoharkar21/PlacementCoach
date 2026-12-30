@@ -2,7 +2,9 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 8 Interview Coach.** F22–F23 and AC-15 cover text practice, stored answers, feedback, comparable history and opt-in Learning exercises. The 29 December review includes competing runs, indexed source changes and ten-question replay. See [the contract](architecture.md#interview-coach), [D35–D37](decisions.md), [changed files](requirements-traceability.md#phase-8-files) and [local checks](test-results.md#phase-8-results). Stop for review before P9. Applications, career chat, the separate redesign, voice and video remain deferred.
+**Current milestone — Phase 9 applications and career chat.** The user combined pack P9 and P10. F24–F27 cover application CRUD, activity, agent review and acceptance, cited private chat and inspectable history. See [the contract](architecture.md#applications-and-career-assistant), [decisions](decisions.md), [changed files](requirements-traceability.md#phase-9-files) and [observed checks](test-results.md#phase-9-results). The redesign, deployment and production hardening remain deferred.
+
+**Phase 8 Interview Coach.** F22–F23 and AC-15 cover text practice, stored answers, feedback, comparable history and opt-in Learning exercises. The 29 December review includes competing runs, indexed source changes and ten-question replay. See [the contract](architecture.md#interview-coach), [D35–D37](decisions.md), [changed files](requirements-traceability.md#phase-8-files) and [local checks](test-results.md#phase-8-results).
 
 **Previous milestone — Phase 7 Resume Tailor and quiz (P7, PDF phases 5 and 6).** F15–F21 use the selected P5 match, reviewed evidence and private storage. See [the implementation](architecture.md#resume-tailor), [D32–D34](decisions.md) and [local verification](test-results.md#phase-7-results).
 
@@ -47,4 +49,4 @@ The PDF recommends a first end-to-end path through sign-in, one uploaded resume,
 5. **Staging.** Build Docker environments, configure protected credentials and allowed origins, exercise production migrations, private storage, backup and restore, deploy web/API/worker, verify HTTPS, health, logs and error monitoring. Record deployment and recovery steps.
 6. **Handoff.** Require passing AC-01 through AC-18 and relevant security and regression tests before production. Update the README, environment reference, deployment guide and traceability. Report file changes, commands, test outcomes, known issues and unfinished items. Do not substitute fake responses for working integrations.
 
-The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-02 through AC-15 passed on local fixtures. AC-01 and AC-18 remain partial across the product. AC-16 and AC-17 are pending.
+The [quiz matrix](requirements-traceability.md#quiz-matrix) and the [acceptance index](requirements-traceability.md#acceptance-index) are the reference for recording verification. AC-01 through AC-18 have local fixture evidence. See the [Phase 9 results](test-results.md#phase-9-results) for the precise scope. Staging and production verification remain open.

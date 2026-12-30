@@ -1,5 +1,43 @@
 # CareerPilot AI test results
 
+## Phase 9 results
+
+**30 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, Next.js 16.5.3 and Chrome.** Local synthetic data only. See the [39 changed paths](requirements-traceability.md#phase-9-files), [API and privacy contract](architecture.md#applications-and-career-assistant), [test method](testing-strategy.md#phase-9-tracker-and-chat-tests) and [setup](../README.md#applications-and-career-assistant). Earlier sections are historical.
+
+### Tracker and chat verification
+
+- The initial working tree was clean. Schema inspection found revision 0008 and no tracker or chat tables. The fixture upgraded, checked drift, downgraded to 0001 and upgraded again on temporary databases. The local development database was then upgraded to 0009_career. Alembic current reported head and check found no new operations.
+- An initial 174/174 earlier tests passed in 135.21 s. The first new suite passed 19/21. A generic skill summary beat matching PDF evidence, and a progress query returned one application instead of aggregate totals. Both cases passed after ranking changes. The combined 198/198 pass in 214.65 s preceded the additional learning and feedback test. The expanded focused suite passed 25/25 in 33.72 s.
+- Run the final backend checks from the root with `backend\.venv\Scripts\python.exe -m ruff check backend/app backend/migrations backend/tests scripts` and the same paths with `ruff format --check`. From backend use `.\.venv\Scripts\python.exe -m mypy`, `.\.venv\Scripts\python.exe -m pip check` and `.\.venv\Scripts\python.exe -m pytest -q --tb=short --durations=5`. Ruff passed across 108 files after import and regex fixes. Mypy passed 55 files. Pip check passed.
+- Frontend commands from frontend were `npm.cmd run lint`, `npm.cmd run build` and `.\node_modules\.bin\tsc.cmd --noEmit`. Fixed internal navigation lint errors. The initial build succeeded. Windows then denied removal of a generated directory on rebuild. Preserved the old cache as `.local/pre-career-build-cache`. The clean rebuild passed including integrated TypeScript and 20 generated pages.
+- Chrome commands from backend with BROWSER_CHANNEL set to chrome used `.\.venv\Scripts\python.exe -m tests.browser` with no flag, then separately with `--jobs`, `--interviews` and `--career`. Accounts and resumes passed 8/8 in 1.1 min. Jobs, learning, tailoring and the version-specific quiz passed 5/5 in 2.4 min. Health uses `npm.cmd test` from frontend with FastAPI on port 8000.
+- The new journey initially stopped at a status selector, then a navigation race, ambiguous deadline text and a populated textarea selector. Role-based selectors and explicit navigation waits resolved these failures. The first complete two-account run passed 1/1 in 31.4 s with installed MiniLM and Qwen. Inspected both 375 px screenshots. The initial cited answer included only one programming language. A follow-up change includes the same version’s other reviewed skills and strengthens the assertion.
+
+The final full backend run passed **199/199 in 227.02 s** including 174 earlier cases and 25 Phase 9 cases. The six-score matrix passed. The interview journey passed 1/1 in 1.9 min. Final ESLint and standalone TypeScript checks passed. A targeted scan for the private grading key field and chat prompt markers found no matches in frontend source or compiled server and static bundles. This checks only the named patterns.
+
+The strengthened Phase 9 Chrome repeat passed **1/1 in 32.1 s**, including Python, SQL and FastAPI in the cited reply. Health passed 3/3 in 23.9 s. The final browser count is **18/18 distinct cases**, with 17 earlier tests and one new journey. Repeated executions do not increase this count. AC-16, AC-17 and AC-18 passed on the local fixtures. The local migration, test suite and development builds do not certify production readiness.
+
+### Grounding and isolation
+
+AC-16 covers CRUD, status history, milestones, dashboard counts, filters, linking, duplicate submissions, approval and stale updates. AC-17 covers authenticated personal retrieval, cross-account isolation, forged or withdrawn references, private note and confirmed resume vectors, and real citations. AC-18 covers domain runs plus the new receipt, queued reply, status polling, safe failure, expiry and explicit retry. These are local fixture passes. The backend also exercised active learning tasks, clarification-derived practice topics and completed interview feedback. No grading key or model output is used for authorization.
+
+An initial local Qwen probe abstained on two supported inputs with a multi-selection grammar. Restricting Qwen to one line number and assembling related evidence in code returned a cited resume fact, a cited profile fact, a general practice tip and an abstention for an unsupported salary question on the four development inputs. These reused examples are not a held-out accuracy measurement.
+
+### Phase 9 performance
+
+The [measurement test](../backend/tests/test_career.py) times five FastAPI TestClient GETs including session verification against disposable PostgreSQL. It counts SQL statements via the async engine and uses deterministic adapters to prepare a ten-application list and a conversation with one question and one answer. The first focused run and a later run with the same fixture are shown separately.
+
+| Workload | Initial statements and median | Repeat statements and median | Repeat range |
+| --- | --- | --- | --- |
+| Overview with summary | 4 · 8.8 ms | 4 · 27.7 ms | 22.7–33.4 ms |
+| Conversation with citation | 7 · 12.0 ms | 6 · 28.6 ms | 23.5–40.4 ms |
+
+The repeat reused the already selected run instead of querying it again. The repeat overlapped Chrome regression work. Latencies increased and machine load differed. No speed improvement is established. List projections omit long notes and rounds. Citation checks batch references by type. Structured queries avoid model arithmetic. The document path reuses one embedding across eligible scopes.
+
+After Chrome exited, a standalone repeat with `python -m pytest -qs tests/test_career.py::test_measure_reads --tb=short` passed. Overview took 22.5–39.2 ms with a 25.0 ms median and four statements. History took 33.7–42.7 ms with a 40.1 ms median and six statements. Five samples per endpoint are insufficient to characterize throughput or tail latency.
+
+**Limits.** Keyword routing, a bounded record window and extractive local generation can miss relevant details. Conflict checks cover known structured discrepancies, including graduation years and duplicate company/role statuses. They do not resolve arbitrary contradictory prose. Source checks verify authorization and provenance. Student entries and general guidance can be wrong. No shared knowledge base was added. No testing of production retention, sustained load, large libraries, model accuracy on real student records, non-Chrome browsers, remote CI, Docker or deployment. No external actions, reminders or broad redesign.
+
 ## Phase 8 results
 
 **29 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, Next.js 16.5.3, Qwen2.5 1.5B Instruct Q4_K_M and MiniLM-L6-v2 on CPU.** These are local synthetic checks of the uncommitted Interview Coach. See [files](requirements-traceability.md#phase-8-files), [contract](architecture.md#interview-coach), [method](testing-strategy.md#phase-8-interview-tests) and [commands](../README.md#interview-coach). The Phase 1–7 sections below are historical.

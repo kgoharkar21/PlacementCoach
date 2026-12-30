@@ -13,16 +13,15 @@ import {
 import { Completion } from "@/components/completion";
 import { SessionExpiry } from "@/components/student-nav";
 import { FlightScene } from "@/components/flight-scene";
-import { requireProfile } from "@/lib/server-api";
+import { callApi, requireProfile } from "@/lib/server-api";
+import type {Totals} from "@/lib/applications";
 
 export const metadata = { title: "Dashboard | CareerPilot AI" };
-const modules = [
-  ["Application Tracker", ClipboardList],
-  ["AI Career Assistant", MessageCircle],
-] as const;
 
 export default async function Dashboard() {
   const { profile, expiresAt } = await requireProfile();
+  const response=await callApi("applications/summary").catch(()=>null);
+  const stats:Totals|null=response?.ok ? await response.json():null;
   return (
     <div className="space-y-7">
       <SessionExpiry expiresAt={expiresAt} />
@@ -48,6 +47,11 @@ export default async function Dashboard() {
         <a href="/profile" className="primary">
           Edit profile <ArrowRight size={16} />
         </a>
+      </section>
+      <section aria-label="Application progress" className="flex flex-wrap items-center gap-3 text-sm">
+        <h2 className="font-bold">Applications</h2>
+        {stats ? <><span>{stats.active} active</span><span>{stats.upcoming} due within 7 days{stats.nearest && " · Next deadline "+stats.nearest}</span><span className="text-rose-800">{stats.overdue} overdue</span></>:<span>Summary unavailable</span>}
+        <Link prefetch={false} href="/applications" className="font-semibold text-brand">Open tracker →</Link>
       </section>
       <section aria-labelledby="modules">
         <h2 id="modules" className="mb-4 text-xl font-bold tracking-tight">
@@ -76,7 +80,7 @@ export default async function Dashboard() {
               <h3 className="text-[15px] font-semibold">Job Matcher</h3>
             </Link>
           </li>
-          {([["Skill Gap Analyzer", ChartNoAxesColumn, "/learning"], ["Learning Roadmap", Map, "/learning?tab=plans"], ["AI Resume Tailor", PenLine, "/resume-tailor"], ["Interview Coach", MessagesSquare, "/interviews"]] as const).map(([label, Icon, href]) => (
+          {([["Skill Gap Analyzer", ChartNoAxesColumn, "/learning"], ["Learning Roadmap", Map, "/learning?tab=plans"], ["AI Resume Tailor", PenLine, "/resume-tailor"], ["Interview Coach", MessagesSquare, "/interviews"], ["Application Tracker", ClipboardList,"/applications"],["AI Career Assistant",MessageCircle,"/career-assistant"]] as const).map(([label, Icon, href]) => (
             <li key={label}>
               <Link prefetch={false} href={href} className="block h-full rounded-2xl border border-blue-200 bg-white p-5 text-brand hover:bg-blue-50">
                 <span className="mb-4 flex items-center justify-between">
@@ -85,17 +89,6 @@ export default async function Dashboard() {
                 </span>
                 <h3 className="text-[15px] font-semibold">{label}</h3>
               </Link>
-            </li>
-          ))}
-          {modules.map(([label, Icon]) => (
-            <li key={label} className="rounded-2xl border border-line bg-white p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <Icon aria-hidden="true" className="text-brand" size={22} />
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-muted">
-                  Coming soon
-                </span>
-              </div>
-              <h3 className="text-[15px] font-semibold">{label}</h3>
             </li>
           ))}
         </ul>

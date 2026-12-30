@@ -1,5 +1,15 @@
 # Decisions and unresolved questions
 
+## Phase 9 decisions · 30 December 2026
+
+| ID | Source and decision | Reversible defaults and limits |
+| --- | --- | --- |
+| D38 | The Phase 9 user request §§2–4 and 11 combines pack P9 and P10 under PDF §§6.8–6.9 and 16. Use manual records, the seven requested stages, linked visible jobs and ready versions. | Any stage may be corrected. Offer and Rejected close a record. Dates use UTC. Upcoming covers today through day seven, inactivity starts at fourteen days. Dates can be unknown before applying. |
+| D39 | Phase 9 §§4, 6 and 8 requires an advisory Application Agent. Deterministic review produces one recommendation per active record and a run receipt. Recompute before accepting the exact action. | Acceptance replaces the action and clears its date after explicit notice. No integrations, external side effects, scheduled reminders or quiz changes. |
+| D40 | Phase 9 §§5–8 requires inspectable private history. Use a bounded asynchronous retrieval and generation pipeline, Qwen selection, server composition and an owner-scoped run table. Earlier agents keep their domain run tables. | The previous question can clarify a follow-up. No hidden memory or shared knowledge base. Delete chat or tracker records and their children on confirmation. Separately saved summaries can remain. A withdrawn citation hides its answer. Production retention remains open. |
+
+At the next specification revision clarify §§6.8–6.9, 9–10 and 18.1 with the seven statuses, approval behavior, run endpoints, scoped conversation deletion and the combined P9/P10 request. The PDF is unchanged.
+
 [Specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · Prompt 0 review
 
 The PDF defines the product. P0–P11 refer to the numbered tasks in the supplied implementation prompt pack. Task-specific instructions below are recorded separately from the original baseline. The original review selected no provider or deployment.
@@ -153,4 +163,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-25 | The user requested P5. D26–D28 cover matching and clarify the missing definition. At that milestone Phase 6 was deferred. |
 | 2026-12-26 | The user requested P6. D29–D31 cover learning. At that milestone P7 awaited approval. |
 | 2026-12-26 | The user requested P7. D32–D34 cover the tailored resume and quiz. At that milestone P8 awaited authorization. |
-| 2026-12-28 | The user requested Phase 8 text interviews. D35–D37 cover source selection, rubric and optional exercises. Stop for review before Phase 9. |
+| 2026-12-28 | The user requested Phase 8 text interviews. D35–D37 cover source selection, rubric and optional exercises. Phase 9 was deferred at that milestone. |
+| 2026-12-30 | The user requested both the tracker and Career Assistant for Phase 9. D38–D40 record the scope and defaults. Production hardening and redesign remain deferred. |

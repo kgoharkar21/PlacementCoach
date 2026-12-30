@@ -10,14 +10,18 @@ const match = job + "/matches/" + id;
 const plan = "learning/plans/" + id;
 const tailor = "resume-tailors/" + id;
 const report = "learning/reports/" + id;
+const tracker = "applications/" + id;
+const chat = "career-chat/conversations";
+const thread = chat + "/" + id;
 const allowed: Record<string, RegExp> = {
+  PATCH: new RegExp("^" + tracker + "$"),
   GET: new RegExp(
-    "^(?:" + interview + "/status|" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
+    "^(?:applications|applications/choices/(?:jobs|versions)|" + tracker + "(?:/events)?|" + chat + "|" + thread + "|agent-runs/" + id + "|" + interview + "/status|" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
   ),
   PUT: new RegExp("^(?:" + plan + "/tasks/" + id + "|profile/me|" + version + "/extracted-data|" + job + ")$"),
-  DELETE: new RegExp("^(?:" + item + "|" + job + ")$"),
+  DELETE: new RegExp("^(?:" + item + "|" + job + "|" + tracker + "|" + thread + ")$"),
   POST: new RegExp(
-    "^(?:interviews|" + interview + "/(?:answers|transition|practice/" + id + ")|resume-tailors|" + tailor + "/attempts|learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
+    "^(?:applications|" + tracker + "/(?:events|review|accept)|" + chat + "|" + thread + "/messages|interviews|" + interview + "/(?:answers|transition|practice/" + id + ")|resume-tailors|" + tailor + "/attempts|learning/(?:plans|materials)|" + plan + "/(?:approve|tasks)|" +
       report + "/(?:confirm|priorities)|jobs|jobs/pdf|" +
       job +
       "/(?:analyze|restore)|" +
@@ -40,11 +44,13 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
     request.method === "POST" &&
     (path === "resumes" || path === "jobs/pdf" || path.endsWith("/versions"));
   const page = new URL(request.url).searchParams.get("page");
-  const suffix =
+  const workspace = path.startsWith("applications") || path.startsWith(chat);
+  const suffix = workspace ? new URL(request.url).search :
     (path === "resumes" || path.endsWith("/attempts")) && request.method === "GET" && page && /^\d{1,6}$/.test(page)
       ? "?page=" + page
       : "";
   const json =
+    request.method === "PATCH" || (workspace && request.method === "POST") ||
     request.method === "PUT" ||
     path.startsWith("auth/") ||
     (request.method === "POST" && (path.startsWith("interviews") || path.startsWith("resume-tailors") || path.startsWith("jobs") || path.startsWith("learning/")) && !upload);
@@ -95,4 +101,4 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
   }
 }
 
-export { forward as PUT, forward as POST, forward as GET, forward as DELETE };
+export { forward as PUT, forward as POST, forward as GET, forward as DELETE, forward as PATCH };

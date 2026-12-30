@@ -52,6 +52,16 @@ Run [learning_eval.py](../backend/tests/learning_eval.py) with the local provide
 
 The [live Chrome suite](../frontend/account-tests/jobs.spec.ts) now also exercises anonymous learning access and login through report selection, optional clarification, invalid and valid preferences, draft review, editing, ordering, dismissal, approval, progress, refresh, saved plan navigation and reopening. Inspect desktop and 375 px captures. Run the three browser suites sequentially with the commands in the [README](../README.md#verification-and-migrations).
 
+## Phase 9 tracker and chat tests
+
+Use [the Phase 9 commands](../README.md#applications-and-career-assistant) after building Next.js. Keep test services on loopback. [Backend tests](../backend/tests/test_career.py) use disposable PostgreSQL, the actual migration chain, private fixtures, pgvector, real sessions and deterministic provider adapters. Recheck the following before changing these workflows.
+
+- Verify anonymous and foreign access, missing IDs, wrong origins, invalid stages, clean links to visible jobs and ready versions, replayed submissions, concurrent events, stale approval and deletion. Check stage history and the day 0, 7 and 8 boundaries.
+- Compare filtered and sorted pages with owner totals. Distinguish a suggestion from an update. Verify no write occurs until approval. Never add email or application submission to test fixtures.
+- Validate question length, idempotent retries, paging, malformed model choices, conflicting facts, injection attempts, forged citations, source withdrawal and provider failures. Confirm an expired run returns an interruption code.
+- Run [Chrome with local providers](../frontend/account-tests/career.spec.ts) separately. Exercise two accounts, a confirmed original, a failed transport, a cited answer, a second conversation and a 375 px viewport. An isolated account should get no evidence. Inspect the captures before another account suite replaces them.
+- Time five reads of ten applications and five reads of one question and reply. Count SQL statements including authentication. Compare like workloads, record competing CPU work and avoid timing thresholds. Rerun the full earlier suites, including the six-score matrix.
+
 ## Phase 8 interview tests
 
 F22–F23, AC-15 and S01–S06 use [the interview contract](architecture.md#interview-coach). See [commands](../README.md#interview-coach) and [recorded results](test-results.md#phase-8-results).

@@ -7,12 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.agents.career import CareerWorkflow
 from app.agents.interviews import InterviewWorkflow
 from app.agents.jobs import JobWorkflow
 from app.agents.learning import LearningWorkflow
 from app.agents.tailor import TailorWorkflow
 from app.api.routes import (
+    applications,
     auth,
+    career,
     interviews,
     jobs,
     learning,
@@ -55,6 +58,7 @@ def create_app(
             config, providers or configured(config), app.state.sessions
         )
         app.state.learning = LearningWorkflow(app.state.indexer)
+        app.state.career = CareerWorkflow(app.state.indexer)
         app.state.tailor = TailorWorkflow(
             app.state.indexer, Store(config.resume_storage_dir)
         )
@@ -80,6 +84,9 @@ def create_app(
         if request.url.path.startswith(
             (
                 "/api/v1/auth/",
+                "/api/v1/applications",
+                "/api/v1/career-chat",
+                "/api/v1/agent-runs",
                 "/api/v1/profile/",
                 "/api/v1/resumes",
                 "/api/v1/rag/",
@@ -95,12 +102,14 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app.state.origins,
-        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_credentials=True,
         allow_headers=["X-CareerPilot"],
     )
     configure_errors(app)
     app.include_router(router, prefix="/api/v1")
+    app.include_router(applications.router, prefix="/api/v1")
+    app.include_router(career.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(profile.router, prefix="/api/v1")
     app.include_router(resumes.router, prefix="/api/v1")

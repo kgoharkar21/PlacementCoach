@@ -28,6 +28,7 @@ def job_app():
 def run() -> None:
     jobs = "--jobs" in sys.argv
     interviews = "--interviews" in sys.argv
+    career = "--career" in sys.argv
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     if not npm or not (FRONTEND / ".next/BUILD_ID").exists():
         raise SystemExit(
@@ -40,13 +41,14 @@ def run() -> None:
         sample.write_bytes(pdf())
         browser_env["TEST_RESUME_PATH"] = str(sample)
         browser_env["TEST_INTERVIEWS"] = "1" if interviews else "0"
+        browser_env["TEST_CAREER"] = "1" if career else "0"
         browser_env["TEST_JOBS"] = "1" if jobs else "0"
         env = {
             **os.environ,
             "APP_ENV": "test",
             "RESUME_STORAGE_DIR": str(Path(storage) / "uploads"),
             "SESSION_LIFETIME_SECONDS": "900"
-            if interviews
+            if interviews or career
             else "300"
             if jobs
             else "25",
@@ -58,7 +60,7 @@ def run() -> None:
                 "-m",
                 "uvicorn",
                 "tests.browser:job_app"
-                if jobs or interviews
+                if jobs or interviews or career
                 else "app.main:create_app",
                 "--factory",
                 "--port",

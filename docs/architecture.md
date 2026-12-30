@@ -1,6 +1,6 @@
 # CareerPilot AI architecture
 
-**Phases 1–8 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Phases 1–9 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
 
 ## Running foundation
 
@@ -163,7 +163,7 @@ The 26 proposed operations from PDF §10 are relative to `/api/v1`. The implemen
 | Export | `GET /resume-tailors/{id}/download/pdf` | Authorize the requested format for the exact version. Apply the same checks to DOCX. |
 | Interview | `POST /interviews`, `POST /interviews/{id}/answers`, `GET /interviews/{id}/feedback` | Start, persist the answer loop and return evaluation. |
 | Tracking | `POST /applications`, `GET /applications`, `PATCH /applications/{id}`, `POST /applications/{id}/events` | Create, filter by status/company/role/date, update and append events. |
-| Assistant | `POST /career-chat/messages` | Return grounded answers and source references. |
+| Assistant | `POST /career-chat/conversations/{id}/messages` | Queue a grounded answer and return its run. |
 | Progress | `GET /agent-runs/{id}` | Retrieve safe state, progress and error details. |
 
 **Contracts to define during implementation.** The suggested list does not cover every operation. Specify dashboard aggregation, profile deletion and settings, private original viewing, source replacement and deletion, JD selection and correction, plan review and regeneration, version editing, history reads, application detail and deletion, assistant approvals and user data deletion as their modules are built.
@@ -385,6 +385,34 @@ Scores are strict integers. Zero means absent, incorrect or unassessable, one pa
 Compare only the latest earlier visible completion with the same normalized role, kind, difficulty, length, ordered focus, source and rubric. Use the matching service’s normalized topic keys for recurring scores below 70 and gains on previously weak topics. Keep the current spelling for display. A topic can improve and still be below 70. The threshold is a display default. Individual questions and model judgments may vary.
 
 The [practice repository](../backend/app/repositories/interview_practice.py) chooses the weakest incomplete answer per normalized topic and checks outstanding tasks in visible draft and active roadmaps plus accepted interview exercises. Acceptance is serialized per owner. Decisions reference the exact interview and answer. Dismissal changes no scheduled tasks. Approved exercises can be completed and reopened from Learning without creating a fictitious JD or modifying the student's plan.
+
+## Applications and Career Assistant
+
+[0009_career](../backend/migrations/versions/0009_career_workspace.py) adds five tables after 0008 without changing prior rows. Applications belong to a student. Composite owner keys protect optional JD and tailored version references. The version must be ready, visible and match the supplied JD. A hidden link is omitted and file access still requires the existing quiz gate. Application events use an increasing revision and an owner-scoped request key. Conversations own chat runs. Messages reference an exact run, conversation and owner. Application reviews have a separate target on the same agent_runs table. Deleting either parent cascades to its own dependent rows. Downgrading drops these five tables and their contents.
+
+### Application API
+
+All paths below start at `/api/v1`. Use the existing authenticated cookie, allowed origin and X-CareerPilot header for writes. JSON writes include a UUID request_id. Cache controls and the Next.js allowlist apply. Foreign IDs return 404. Invalid input returns 422, stale state 409.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET, POST /applications | Read ten rows per page plus unfiltered owner totals, or create with company and role. Filter with q, company, role, status, applied_at and deadline (upcoming or overdue). Sort by priority, recent, deadline, applied or company. |
+| GET /applications/summary and /applications/choices/{kind} | Dashboard totals and nearest upcoming deadline, or paged jobs and versions for linking. |
+| GET, PATCH, DELETE /applications/{id} | Read, update with revision in JSON or permanently remove with revision in query after confirmation. |
+| GET, POST /applications/{id}/events | Read oldest first in pages of 20 or append a milestone. A locked edit writes one event listing all changes, including previous and new status. |
+| POST /applications/{id}/review and /accept | Review without changing application data. Approval requires run_id and the exact proposed action. An outdated review cannot overwrite a later revision. |
+
+Interested, Preparing, Applied, Online Assessment, Interview, Offer and Rejected are validated stages. Direct moves and corrections are allowed. The last two stages are closed. The priority sort considers active deadlines, due actions, inactivity and assessment or interview stage. The [review rules](../backend/app/services/applications.py) also check scheduled rounds. Each event advances the last activity timestamp. See [D38–D40](decisions.md) for date windows and approval effects. No model is needed for this synchronous workflow.
+
+### Career chat API
+
+GET and POST `/career-chat/conversations` list 15 threads per page or create a thread. GET and DELETE `/career-chat/conversations/{id}` load the last 20 messages with an optional exclusive before cursor or erase that conversation. POST `/career-chat/conversations/{id}/messages` accepts a question of up to 500 characters. A retry supplies retry_of for the latest failed run and the same question with a fresh request_id. It preserves the submitted message. A network retry reuses the original request_id. HTTP 202 returns a Location for GET `/agent-runs/{id}`, which also exposes completed application reviews.
+
+The [worker](../backend/app/agents/career.py) advances queued, retrieving, generating and completed or failed using guarded writes. The profile lock serializes admission. One active chat run per student, 20 starts per five minutes, two process slots, a 180 second workflow timeout, existing provider limits and four-minute interruption expiry bound local work. Polling stops after 120 checks, navigation or error. A native call can outlive its timeout. In-process workers do not resume after restart.
+
+[Retrieval](../backend/app/repositories/career_sources.py) routes by question terms. A short follow-up can reuse the last question in this conversation. Structured facts come from scoped profile fields, application totals and priority records, events, saved jobs, visible completed matches and gaps, active tasks and completed interview summaries. Resume and approved study text share one query embedding but use separate authorized materialized candidate sets before exact pgvector ranking. PDF matches must overlap reviewed data. No new document library is assumed.
+
+At most 14 excerpts and a conservative 2700-byte context allowance go into local selection. The model receives delimited untrusted text and selects a line number. Server code checks bounds, assembles cited comparisons, checks known conflicts and asks for clarification when evidence is insufficient. General practice tips use a separate constrained response without personal records. Chat has no mutation tools. Citations come from the server and are checked in batches at publication and on history reads, including document, chunk, version and page where applicable. Answers are historical snapshots. Visibility changes hide affected answers. Deleting an application does not erase independent chat summaries or user-authored questions.
 
 ## Evidence and retrieval
 

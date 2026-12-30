@@ -2,7 +2,7 @@
 
 [Source specification v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) · 24 December 2026 · [Architecture](architecture.md) · [Roadmap](implementation-roadmap.md) · [Decisions](decisions.md)
 
-**Phase 8 local implementation.** See [interview evidence](test-results.md#phase-8-results) and [D35–D37](decisions.md). See [tailoring evidence](test-results.md#phase-7-results) and [D32–D34](decisions.md). See [learning evidence](test-results.md#phase-6-results) and [D29–D31](decisions.md). See [Phase 5 checks](test-results.md#phase-5-results) and [decisions D26–D28](decisions.md). F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Private study text is supported. Shared sources and F24–F27 remain unbuilt. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
+**Phase 9 local implementation.** See [tracker and chat verification](test-results.md#phase-9-results). See [interview evidence](test-results.md#phase-8-results) and [D35–D37](decisions.md). See [tailoring evidence](test-results.md#phase-7-results) and [D32–D34](decisions.md). See [learning evidence](test-results.md#phase-6-results) and [D29–D31](decisions.md). See [Phase 5 checks](test-results.md#phase-5-results) and [decisions D26–D28](decisions.md). F08 and F09 have been exercised with confirmed resume versions, live local models and PostgreSQL. Private study text is supported. Shared sources remain deferred. Read the [measured results](test-results.md#phase-4-results) before relying on retrieval quality. F01, F02, F05 and F06 passed locally. F03 and F04 cover their requested subsets. F07 uses reversible trash pending permanent retention. Docker Compose and remote GitHub Actions remain untested.
 
 Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Core” means the PDF requires the behavior. “Pack” identifies specific additions or clarifications from the prompt pack. “Baseline” identifies a proposed default. “Open” flags a policy or scope decision. Preserve these distinctions when updating status.
 
@@ -13,7 +13,7 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F01 | §§5, 16–17 · P1 | Pack | Organize frontend and backend, typed validation, environment examples, PostgreSQL connection, migrations, development scripts, Git ignores, README, Docker Compose, lint and CI. Start both apps, verify landing page, API health from UI and real DB connectivity. | Verified locally · Compose and CI unrun |
 | F02 | §§3–4, 6.1 · P2 | Core | Register, sign in, persist and validate sessions, protect routes, sign out. Route first login to onboarding and returning users to the dashboard. Reject invalid sessions and cross-user access. | Verified locally · FastAPI Users |
 | F03 | §§4, 6.1, 16 · P2 | Core + Pack | Maintain profile and preferences with name, email, education, degree, branch, graduation year, skills, projects, experience level and history, career goals, interests, roles and locations. Avoid repeated onboarding fields. Verify edits and reproducible report snapshots. | Phase 2 fields verified · matching snapshots supported for confirmed skills and education · broader fields pending |
-| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · Job Matcher available · learning links available · Resume Tailor and Interview Coach available · two upcoming modules, activity and settings pending |
+| F04 | §§3–4 · P2 | Core | Dashboard shows profile, resumes, application progress, deadlines, learning and recent activity. Navigate to every module and settings. Include account, privacy and data controls, with provider settings where supported. Label unfinished modules. | Initial dashboard and Resume Library link verified · Job Matcher available · learning links available · Resume Tailor and Interview Coach available · application progress, deadline counts and chat navigation added · broader activity and settings pending |
 | F05 | §§4, 6.2, 13 · P3 | Core | Accept private PDF resumes with type, signature, size and parsing checks. List only owned sources and versions with names, dates and processing states. View and select among originals. Test malformed, unsupported and oversized input. | Verified locally · owner-only uploads, listing, preview and version history |
 | F06 | §§6.2, 14.1 · P3 | Core | Preserve original, extracted text, page metadata and structured contact, education, skills, projects, experience, certifications and achievements. Link evidence, review, correct and confirm fields. Test scans, failures, manual entry and retrieval after saving. | Verified locally · deterministic baseline and explicit review, no OCR or live AI |
 | F07 | §§9.2, 13 · P3 | Pack + D18 | Replace or delete a source. Retain sources until a permanent policy is approved. Verify effects on private objects, parsed data, chunks, embeddings, evidence, generated artifacts and linked records. | Source and version trash hides retained evidence, restoration tested · permanent erasure pending |
@@ -33,10 +33,10 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | F21 | §§6.6, 11–13 · P7 | Core | Check session, owner, exact version, matching pass, idempotent unlock, format and private file existence before PDF or DOCX delivery. Reject foreign or stale grants, forged state and guessed URLs. | Verified locally · Both formats, matching pass and grant, foreign IDs and missing files |
 | F22 | §§4, 6.7 · P8 | Core + Pack | Choose role, JD, difficulty, focus and technical, HR, mixed or project-based practice. Use profile, resume and approved RAG resources. Save session, question plan and one answer at a time. Verify a complete text session. | Verified locally · all modes and levels with deterministic adapters, mixed live API and technical Chrome journey |
 | F23 | §§6.7, 7 · P8 | Core + Pack | Apply a stated rubric for correctness, completeness, clarity, relevance, structure and reasoning. Show strengths, omissions, improved answer, uncertainty and follow-up practice. Review progress across attempts and convert weaknesses into learning tasks. Avoid hiring judgments. | Verified locally · coach-v2, retry, comparison and opt-in exercises · broader calibration pending |
-| F24 | §§4, 6.8 · P9 | Core + Pack | Create, read, update and delete own applications with company, role, optional JD, applied date, deadline, status, rounds, notes, next action and related version. Verify timestamped event history, list, dashboard, progress and company, role, status and date filters. | Unbuilt |
-| F25 | §§6.8, 7 · P9 | Core + Pack | Cover Interested, Preparing, Applied, Online assessment, Interview, Offer and Rejected as example stages. Application Agent summarizes progress, prioritizes deadlines and suggests preparation or follow-ups. Student controls updates. No automatic contact or applications. | Unbuilt |
-| F26 | §§2, 6.9, 15, 20 · P10 | Pack | Career Assistant uses authorized profile, resumes, JDs, matches, gaps, plans, interview resources, application history and supplied career documents. Explain feedback, organize study, practise questions and summarize applications. Show scope, citations and clarification when evidence conflicts or is absent. | Unbuilt |
-| F27 | §§6.9, 7, 13 · P10 | Pack | Keep secure, inspectable user-scoped conversation history. Limit tool calls to approved operations. Confirm important mutations. Test foreign conversations, unauthorized actions and unsupported company or vacancy claims. | Unbuilt |
+| F24 | §§4, 6.8 · P9 | Core + Pack | Create, read, update and delete own applications with company, role, optional JD, applied date, deadline, status, rounds, notes, next action and related version. Verify timestamped event history, list, dashboard, progress and company, role, status and date filters. | Implemented locally · [Phase 9 checks and limits](test-results.md#phase-9-results) |
+| F25 | §§6.8, 7 · P9 | Core + Pack | Cover Interested, Preparing, Applied, Online assessment, Interview, Offer and Rejected as example stages. Application Agent summarizes progress, prioritizes deadlines and suggests preparation or follow-ups. Student controls updates. No automatic contact or applications. | Implemented locally · [Phase 9 checks and limits](test-results.md#phase-9-results) |
+| F26 | §§2, 6.9, 15, 20 · P10 | Pack | Career Assistant uses authorized profile, resumes, JDs, matches, gaps, plans, interview resources, application history and supplied career documents. Explain feedback, organize study, practise questions and summarize applications. Show scope, citations and clarification when evidence conflicts or is absent. | Implemented locally · [Phase 9 checks and limits](test-results.md#phase-9-results) |
+| F27 | §§6.9, 7, 13 · P10 | Pack | Keep secure, inspectable user-scoped conversation history. Limit tool calls to approved operations. Confirm important mutations. Test foreign conversations, unauthorized actions and unsupported company or vacancy claims. | Implemented locally · [Phase 9 checks and limits](test-results.md#phase-9-results) |
 
 ## Shared requirements
 
@@ -44,11 +44,61 @@ Section numbers refer to the PDF. P1–P11 identify implementation tasks. “Cor
 | --- | --- | --- | --- |
 | S01 | §§3–4, 14 · P2–P11 | Professional, consistent desktop and mobile layouts, semantic forms, keyboard navigation, contrast, labels, owner-filtered lists and details, loading, empty, success, error and progress states. | Partial · desktop and mobile account, library, Job Matcher, learning, tailoring and interview flows |
 | S02 | §§5, 9–10 · P1–P11 | Modular boundaries, validated requests and responses, type hints, migration-managed schema, owner-safe relationships, pagination, safe errors, idempotent retryable operations and 202 with status for long work. | Partial · owner-scoped interviews, tailoring, learning and JD history, 202 run status, validation, retries and migrations |
-| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded P5, P6, P7 and P8 graphs with run IDs, expiry and safe failures · wider workflows pending |
-| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · JD, report, version, document, plan, task, tailored version, quiz, grant, interview, practice and session isolation tested · RLS and future resources pending |
+| S03 | §§7, 13–14 · P3–P11 | Narrow agent tools and schemas, minimal state, authorized recovery, observable run IDs, sanitized failures, bounded retries, timeouts, rate and cost limits. Verify no duplicate versions on retry. | Partial · bounded P5, P6, P7 and P8 graphs with run IDs, expiry and safe failures · Phase 9 chat state, interruption recovery and synchronous review receipts added |
+| S04 | §§8, 9, 13 · P2–P11 | Authenticate every protected route. Scope parent and child records, vectors, files and jobs. Review database permissions and row-level security where supported. Deny foreign IDs without existence disclosure. | Partial · JD, report, version, document, plan, task, tailored version, quiz, grant, interview, practice, application, event, conversation, message, run and session isolation tested · RLS and future resources pending |
 | S05 | §§13–14, 17 · P1–P11 | Private buckets, no permanent public URLs, server secrets, no sensitive logs or prompts, minimal personal context, deletion flow, injection resistance and explicit approval for external effects. Check client bundles and logs. | Partial · local-only inference, injection cases, private storage, no-store and trash tested |
 | S06 | §§14–17 · P11 | Evaluate extraction, retrieval, factual support, quiz correctness and interview quality on test data. Run unit, API, integration, security, regression and end-to-end suites. Record actual results and remaining risks. | Local interview, tailoring, learning, matching and retrieval evaluations · release verification pending |
 | S07 | §§16–17, 20 · P11 | Verify reproducible Docker setup, blank env examples, staging migrations, HTTPS, web/API/worker deployment, private storage, health, monitoring, backups, recovery, README and deployment instructions before release. | Release verification pending · local setup and health verified |
+
+## Phase 9 verification
+
+The Phase 9 request dated 30 December 2026 covers both P9 and P10, F24–F27, dashboard F04, retrieval F08–F09 and S01–S06. See [D38–D40](decisions.md), [the API and retrieval contract](architecture.md#applications-and-career-assistant), [strategy](testing-strategy.md#phase-9-tracker-and-chat-tests) and [results](test-results.md#phase-9-results). Update PDF §§6.8–6.9, 9–10 and 18.1 at revision. The specification, quiz gate and production scope have not changed.
+
+## Phase 9 files
+
+The initial Git working tree was clean. These are the 39 source, test and documentation paths in the Phase 9 change.
+
+```text
+README.md
+backend/app/agents/career.py
+backend/app/api/routes/applications.py
+backend/app/api/routes/career.py
+backend/app/main.py
+backend/app/models/__init__.py
+backend/app/repositories/applications.py
+backend/app/repositories/career.py
+backend/app/repositories/career_sources.py
+backend/app/schemas/applications.py
+backend/app/schemas/career.py
+backend/app/services/applications.py
+backend/app/services/career.py
+backend/migrations/versions/0009_career_workspace.py
+backend/mypy.ini
+backend/tests/browser.py
+backend/tests/test_career.py
+docs/architecture.md
+docs/decisions.md
+docs/implementation-roadmap.md
+docs/requirements-traceability.md
+docs/test-results.md
+docs/testing-strategy.md
+frontend/account-tests/accounts.spec.ts
+frontend/account-tests/career.spec.ts
+frontend/app/(student)/applications/[id]/page.tsx
+frontend/app/(student)/applications/new/page.tsx
+frontend/app/(student)/applications/page.tsx
+frontend/app/(student)/career-assistant/page.tsx
+frontend/app/(student)/dashboard/page.tsx
+frontend/app/api/v1/[...path]/route.ts
+frontend/components/applications/detail.tsx
+frontend/components/applications/editor.tsx
+frontend/components/applications/overview.tsx
+frontend/components/applications/shared.tsx
+frontend/components/career-assistant.tsx
+frontend/components/student-nav.tsx
+frontend/lib/applications.ts
+frontend/playwright.accounts.config.ts
+```
 
 ## Phase 8 verification
 
@@ -508,7 +558,7 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 
 | ID | Requirement | Evidence needed | Test status |
 | --- | --- | --- | --- |
-| AC-01 | F02, S04 | Anonymous access denied for profile, resumes, JDs and applications. | Partial · profile, resume and JD denial tested, applications pending |
+| AC-01 | F02, S04 | Anonymous access denied for profile, resumes, JDs and applications. | Passed locally · anonymous profile, resume, JD and application reads denied |
 | AC-02 | F05–F06 | Valid PDF parsed and visible only to owner. | Passed locally · synthetic text PDF, owner and foreign-user checks |
 | AC-03 | F10 | Pasted JD yields responsibilities and required/preferred skills. | Passed locally on labeled fixtures · see extraction limits |
 | AC-04 | F11 | Every requirement labeled with evidence or an explanation. | Passed locally on synthetic cases including partial and explicit confirmation |
@@ -523,9 +573,9 @@ PDF §15.1 provides the identifiers. Link test names and run evidence here as th
 | AC-13 | F17, F21 | Passing A leaves regenerated B locked. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
 | AC-14 | F20–F21 | Client state or forged score/pass flag cannot grant access. | Passed locally · [P7 checks](test-results.md#phase-7-results) |
 | AC-15 | F22–F23 | Answers persist and feedback follows rubric. | Passed locally · [saved answers, live rubric evaluation, retry and Chrome](test-results.md#phase-8-results) |
-| AC-16 | F24–F25 | Owner creates, updates and views applications and events. | Not run |
-| AC-17 | F26–F27 | Private retrieval scoped and used sources cited. | Not run |
-| AC-18 | S03 | Long workflows expose run ID, state and safe errors. | Partial · Job Matcher, learning, tailoring and interviews tested, later workflows pending |
+| AC-16 | F24–F25 | Owner creates, updates and views applications and events. | Passed locally · authenticated CRUD, history, stale updates and Chrome review |
+| AC-17 | F26–F27 | Private retrieval scoped and used sources cited. | Passed locally · cross-user vector isolation, citation checks and live Chrome |
+| AC-18 | S03 | Long workflows expose run ID, state and safe errors. | Passed locally · prior domain runs, chat polling, sanitized failures, expiry, retry and review receipts |
 
 ## Quiz matrix
 
