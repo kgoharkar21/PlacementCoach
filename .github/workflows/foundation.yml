@@ -26,6 +26,8 @@ jobs:
           ruff check backend/app backend/migrations backend/tests scripts
           ruff format --check backend/app backend/migrations backend/tests scripts
           cd backend
+          python -m pip check
+          python -m mypy
           python -m alembic upgrade head
           python -m alembic check
           python -m pytest -q
@@ -34,10 +36,25 @@ jobs:
         run: |
           npm run lint
           npm run build
+          ./node_modules/.bin/tsc --noEmit
+          python ../scripts/check_release.py
           npx playwright install --with-deps chromium
-          (cd ../backend && exec python -m uvicorn app.main:create_app --factory) &
+          (cd ../backend && exec python -m uvicorn app.main:create_app --factory --no-access-log) &
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/api/v1/health
           npm test
       - name: Verify account journeys with disposable PostgreSQL
         working-directory: backend
         run: python -m tests.browser
+
+  staging-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate private stack and build both images without deployment
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export RUNTIME_PASSWORD="$(openssl rand -hex 32)"
+          export WEB_ORIGIN=https://pilot.example MODEL_DIR="$RUNNER_TEMP/models"
+          docker compose -f infra/compose.staging.yml config -q
+          docker compose -f infra/compose.staging.yml build api web

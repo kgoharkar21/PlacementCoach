@@ -1,0 +1,86 @@
+name: careerpilot-staging
+
+x-backend: &backend
+  build: ../backend
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  environment: &settings
+    APP_ENV: staging
+    CORS_ORIGINS: '["${WEB_ORIGIN:?provide HTTPS origin}"]'
+    RESUME_STORAGE_DIR: /srv/private
+    RAG_EMBEDDING_PROVIDER: local
+    RAG_LLM_PROVIDER: local
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    command: ["postgres", "-c", "log_statement=none", "-c", "log_min_error_statement=panic", "-c", "log_error_verbosity=terse", "-c", "log_parameter_max_length_on_error=0"]
+    environment:
+      POSTGRES_DB: pilot
+      POSTGRES_USER: pilot_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?provide migration password}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pilot_owner", "-d", "pilot"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    environment:
+      <<: *settings
+      DATABASE_URL: postgresql://pilot_owner:${POSTGRES_PASSWORD:?provide migration password}@db:5432/pilot
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?provide separate runtime password}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "app.database.deploy"]
+
+  api:
+    <<: *backend
+    environment:
+      <<: *settings
+      DATABASE_URL: postgresql://pilot_runtime:${RUNTIME_PASSWORD:?provide separate runtime password}@db:5432/pilot
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - private:/srv/private
+      - type: bind
+        source: ${MODEL_DIR:?provide model directory}
+        target: /srv/.local/models
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/ready',timeout=6).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+    stop_grace_period: 12m
+    restart: unless-stopped
+
+  web:
+    build: ../frontend
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports: ["127.0.0.1:3100:3000"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(async r=>{if(!r.ok||(await r.json()).database!=='connected')process.exit(1)})"]
+      interval: 30s
+      timeout: 12s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  database:
+  private:

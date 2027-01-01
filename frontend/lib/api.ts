@@ -1,11 +1,10 @@
 const base = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
 
-export const healthUrl = base ? base + "/api/v1/health" : undefined;
+export const healthUrl = (base || "") + "/api/v1/health";
 export const docsUrl = base ? base + "/docs" : undefined;
 export type Health = { backend: "running"; database: "connected" | "unavailable" };
 
 export async function fetchHealth(signal: AbortSignal): Promise<Health> {
-  if (!healthUrl) throw new Error("Missing API configuration");
   const response = await fetch(healthUrl, { cache: "no-store", signal });
   if (!response.ok) throw new Error("Health request failed");
   const data: unknown = await response.json();

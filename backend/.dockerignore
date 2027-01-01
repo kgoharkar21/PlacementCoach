@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!requirements-local.txt
+!alembic.ini
+!app/**/*.py
+!migrations/**/*.py
+!migrations/script.py.mako

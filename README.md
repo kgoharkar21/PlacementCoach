@@ -2,6 +2,8 @@
 
 CareerPilot AI supports student accounts, private profiles, a PDF resume library, retrieval for confirmed versions, job matching, learning roadmaps, [AI Resume Tailor](#ai-resume-tailor) and [Interview Coach](#interview-coach), [Application Tracker and AI Career Assistant](#applications-and-career-assistant). Start at [registration](http://127.0.0.1:3000/register) or [sign in](http://127.0.0.1:3000/login). The [public status page](http://127.0.0.1:3000) checks FastAPI and PostgreSQL on load and manual refresh.
 
+**Phase 10 passed local integration. Private staging is pending.** The schema still ends at `0009_career`. See [measured results and open release gates](docs/test-results.md#phase-10-results) and the [private deployment guide](docs/deployment.md). Use only synthetic records on this development setup.
+
 ## Upgrading from Phases 1–8
 
 Keep the existing local environment files. From the repository root run `backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt` for dependencies including ReportLab and python-docx. Start PostgreSQL, install the [vector extension](#start-postgresql) and follow [the startup steps](#start-the-application) to apply pending migrations through `0009_career` and restart both servers. No external identity account, API key or email service is required.
@@ -77,7 +79,7 @@ In **terminal 1** from the repository root, migrate and start FastAPI.
 ```powershell
 Set-Location backend
 .\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --reload
 ```
 
 In **terminal 2** from the root, verify the API and start Next.js.
@@ -209,8 +211,8 @@ After building the frontend, run the following from `backend` with local Postgre
 | File | Variable | Purpose |
 | --- | --- | --- |
 | `frontend/.env.local` | `NEXT_PUBLIC_API_BASE_URL` | Public API origin, normally `http://127.0.0.1:8000`. Exclude the path. Restart Next.js or rebuild after changes. |
-| `frontend/.env.local` | `API_INTERNAL_URL` | Optional server-only FastAPI origin for account and resume requests. Defaults to the public API origin. Use only a trusted backend. |
-| `backend/.env` | `APP_ENV` | `development` (default), `test` or `production`. |
+| `frontend/.env.local` | `API_INTERNAL_URL` | Trusted server-only FastAPI origin. Required when the public API origin is absent. Staging health then uses the same-origin proxy. |
+| `backend/.env` | `APP_ENV` | `development` (default), `test`, `staging` or `production`. The latter two require the deployment settings below. |
 | `backend/.env` | `DATABASE_URL` | Required server-only URL in the form `postgresql+psycopg://<user>:<encoded-password>@<host>:<port>/<database>`. Plain `postgresql://` also selects psycopg 3. |
 | `backend/.env` | `CORS_ORIGINS` | Required JSON list of permitted HTTP(S) origins. The example allows localhost and 127.0.0.1 on port 3000. |
 | `backend/.env` | `POSTGRES_PASSWORD` | Local initialization only. Matches the generated database URL. |
@@ -226,6 +228,9 @@ After building the frontend, run the following from `backend` with local Postgre
 | `backend/.env` | `RAG_METRIC`, `RAG_TOP_K`, `RAG_THRESHOLD` | Exact `cosine` (default) or `l2`, 5 results by default (1–20), score floor 0.38 (0–1). Recalibrate for other metrics or models. |
 | `backend/.env` | `RAG_CONTEXT_TOKENS` | Default 3000 for evidence with conservative UTF-8 accounting. The local model also checks the final prompt against its 4096-token window. |
 | `backend/.env` | `SECRET_KEY` | Reserved blank placeholder. Database sessions need no JWT signing key. |
+| Private Compose env | `POSTGRES_PASSWORD`, `RUNTIME_PASSWORD` | Two independent 64-character lowercase hex secrets. Compose builds separate owner and runtime database URLs. Only the migration process receives the raw runtime variable. |
+| Private Compose env | `WEB_ORIGIN`, `MODEL_DIR` | Exact private HTTPS web origin and absolute host directory for the three verified local weights. See [blank example](infra/.env.example). |
+| Docker web build | `BUILD_STANDALONE` | Set to 1 by the Dockerfile. Omit the public API origin and use the server-only URL at runtime. |
 
 ## Applications and Career Assistant
 
@@ -285,8 +290,31 @@ Set-Location ../backend
 
 The runner starts an isolated test API and a Next.js production server with a 25-second test session lifetime. It creates a temporary database, a synthetic PDF and separate temporary storage and removes them at the end. Use this runner for account and resume tests. The separate `npm.cmd test` command covers the Phase 1 health UI.
 
+## Phase 10 verification
+
+Use synthetic data. See [Phase 10 results](docs/test-results.md#phase-10-results) for what actually ran. Follow [the private staging runbook](docs/deployment.md) for image builds, environment variables, migration roles, HTTPS, health, monitoring, backups and rollback. Keep public deployment disabled until the release gates pass.
+
+Run [the normal regression checks](#verification-and-migrations) first. With PostgreSQL running, a production web build, the approved [local adapters](#local-retrieval-models) installed and verified PostgreSQL 17 tools on PATH, use these additional commands in PowerShell from the repository root. The release exercise requires `pg_dump` and `pg_restore`. The separate role rehearsal requires `initdb` and `pg_ctl` from a pgvector-enabled local installation and an OS account allowed to run PostgreSQL. Both use disposable databases. Never point tests at deployed infrastructure.
+
+```powershell
+backend\.venv\Scripts\python.exe scripts/check_release.py
+Set-Location backend
+$env:BROWSER_CHANNEL = "chrome"
+.\.venv\Scripts\python.exe -m tests.browser --health
+.\.venv\Scripts\python.exe -m tests.browser
+.\.venv\Scripts\python.exe -m tests.browser --jobs
+.\.venv\Scripts\python.exe -m tests.browser --interviews
+.\.venv\Scripts\python.exe -m tests.browser --career
+.\.venv\Scripts\python.exe -m tests.release
+.\.venv\Scripts\python.exe -m tests.staging
+```
+
+The `--health` mode runs `npm test` with its own FastAPI process. Free ports 3000 and 8000 first. Run one browser suite at a time. The staging rehearsal creates its own cluster and runs the full synthetic student journey with the restricted role. It never contacts a hosted service. CI now includes the release scan, type checks and a separate staging image build. A green build alone cannot verify runtime mounts, HTTPS or restore.
+
+The public health page reports API and database status. For direct operator checks use `GET /api/v1/ready` on the private API. Provision the private storage directory first. A missing or unwritable directory, wrong schema, absent vector extension or unavailable configured weights returns 503. Disabled local providers are allowed only outside staging and production. See [operational limits](docs/architecture.md#phase-10-operations).
+
 ## Scope and verification limits
 
-Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Docker Compose and remote GitHub Actions remain untested. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, voice and video interviews remain unimplemented.
+Local testing covered Windows, native PostgreSQL, FastAPI Users and Chrome. Local Compose syntax validation is separate from running containers. Remote GitHub Actions remains unverified. Email ownership verification and password recovery delivery are unconfigured, so there is no recovery link. A public deployment still needs HTTPS, a least-privilege database role, abuse controls and operational policies such as expired-session cleanup. Use synthetic data for local testing, particularly on synced drives. Parsing uses local heuristics. Review all suggestions. Retrieval and extractive answers use approved local models for confirmed originals. OCR, voice and video interviews remain unimplemented.
 
 See [architecture](docs/architecture.md), [decisions](docs/decisions.md), [traceability and results](docs/requirements-traceability.md) and [implementation order](docs/implementation-roadmap.md).

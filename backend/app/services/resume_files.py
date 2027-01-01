@@ -1,6 +1,7 @@
 """Bounded, synchronous PDF work run outside FastAPI's event loop."""
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -68,6 +69,11 @@ def read_source(store: PrivateFiles, key: UUID, config: Settings) -> list[PageTe
                 ],
                 stdin=source,
                 stdout=subprocess.PIPE,
+                env={
+                    key: os.environ[key]
+                    for key in ("SystemRoot", "WINDIR", "TEMP", "TMP")
+                    if key in os.environ
+                },
                 stderr=subprocess.DEVNULL,
                 timeout=config.resume_timeout_seconds,
                 check=True,

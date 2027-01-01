@@ -7,6 +7,7 @@ from typing import TypedDict, cast
 from uuid import UUID
 
 from app.core.errors import PublicError
+from app.core.operations import run_event
 from app.models import Document, JobMatch, Resume, ResumeVersion
 from app.rag.ingest import Indexer
 from app.rag.providers import StructuredProvider
@@ -77,6 +78,7 @@ class JobWorkflow:
             if not result:
                 raise jobs.stale()
             await db.commit()
+            run_event("job", r.id, status, code)
 
     async def extract(self, state: State) -> State:
         await self.stage(state, "analyzing")
@@ -157,6 +159,7 @@ class JobWorkflow:
             row.status = "completed"
             row.completed_at = datetime.now(UTC)
             await db.commit()
+            run_event("job", r.id, "completed")
         return {}
 
     async def execute(self, owner: UUID, run: Run) -> None:

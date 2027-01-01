@@ -38,7 +38,12 @@ test("validates registration and supports password visibility", async ({ page },
 });
 
 test("anonymous routes, pending login and invalid credentials", async ({ page }) => {
-  for (const route of ["/dashboard", "/profile"]) {
+  const probe = await page.request.get("/api/v1/health");
+  expect(probe.ok()).toBeTruthy();
+  expect(probe.headers()["x-request-id"]).toMatch(/^[0-9a-f]{32}$/);
+  expect((await probe.json()).database).toBe("connected");
+  expect((await page.request.get("/api/v1/ready")).status()).toBe(404);
+  for (const route of ["/dashboard", "/profile", "/jobs", "/learning", "/resume-tailor", "/interviews", "/applications", "/career-assistant"]) {
     await page.goto(route);
     await expect(page).toHaveURL(/\/login\?notice=required/);
   }
@@ -117,6 +122,13 @@ test("mobile onboarding can be skipped and navigation remains accessible", async
   await login(page, student);
   await page.getByText("Skip for now", { exact: false }).click();
   await expect(page.getByText("Welcome, Test")).toBeVisible();
+  const response = await page.reload();
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.getByRole("navigation").getByRole("link", { name: "Profile" }).click();
   await expect(page.getByLabel("Full name")).toHaveValue("Test Student");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

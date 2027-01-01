@@ -3,6 +3,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from app.core.errors import PublicError
+from app.core.operations import run_event
 from app.models import (
     AgentRun,
     JobMatch,
@@ -363,4 +364,5 @@ async def review(db: AsyncSession, owner: UUID, aid: UUID, key: UUID) -> s.Revie
         )
         db.add(run)
         await db.commit()
+        run_event("application_review", run.id, "completed")
     return s.Review(run=s.Run.model_validate(run), suggestion=advice)

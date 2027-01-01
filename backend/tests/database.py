@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 
 
 @contextmanager
-def isolated_database() -> Iterator[str]:
+def isolated_database(*, migrate: bool = True) -> Iterator[str]:
     import os
 
     base = load_settings().postgres
@@ -27,11 +27,19 @@ def isolated_database() -> Iterator[str]:
         connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
         try:
             os.environ["DATABASE_URL"] = url
-            config = Config("alembic.ini")
-            command.upgrade(config, "head")
-            command.check(config)
-            command.downgrade(config, "0001_foundation")
-            command.upgrade(config, "head")
+            if migrate:
+                config = Config("alembic.ini")
+                command.upgrade(config, "head")
+                command.check(config)
+                command.downgrade(config, "0001_foundation")
+                migration = create_engine(url, hide_parameters=True)
+                try:
+                    with migration.begin() as db:
+                        config.attributes["connection"] = db
+                        command.upgrade(config, "head")
+                        command.check(config)
+                finally:
+                    migration.dispose()
             yield url
         finally:
             if previous is None:

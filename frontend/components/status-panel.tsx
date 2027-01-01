@@ -144,9 +144,7 @@ export function StatusPanel({ scene }: { scene: ReactNode }) {
           </ul>
           {!loading && !connected && (
             <p role="alert" className="mb-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-900">
-              {!healthUrl
-                ? "Set NEXT_PUBLIC_API_BASE_URL and restart Next.js."
-                : api
+              {api
                   ? "FastAPI is running, but it can’t reach PostgreSQL. Check the database service and connection settings, then refresh."
                   : "Couldn’t reach the health endpoint. Check that FastAPI is running and the API URL and CORS origins are correct, then refresh."}
             </p>

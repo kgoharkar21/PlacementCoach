@@ -26,6 +26,9 @@ def job_app():
 
 
 def run() -> None:
+    health = "--health" in sys.argv
+    port = "8000" if health else "8100"
+    api = "http://127.0.0.1:" + port
     jobs = "--jobs" in sys.argv
     interviews = "--interviews" in sys.argv
     career = "--career" in sys.argv
@@ -34,8 +37,11 @@ def run() -> None:
         raise SystemExit(
             "Install dependencies and run npm run build in frontend first."
         )
-    browser_env = {**os.environ, "API_INTERNAL_URL": "http://127.0.0.1:8100"}
-    browser_env.pop("DATABASE_URL", None)
+    browser_env = {**os.environ, "API_INTERNAL_URL": api}
+    for name in ("DATABASE_URL", "POSTGRES_PASSWORD", "RUNTIME_PASSWORD", "SECRET_KEY"):
+        browser_env.pop(name, None)
+    if health:
+        browser_env["NEXT_PUBLIC_API_BASE_URL"] = api
     with isolated_database(), TemporaryDirectory() as storage:
         sample = Path(storage) / "sample.pdf"
         sample.write_bytes(pdf())
@@ -52,7 +58,9 @@ def run() -> None:
             else "300"
             if jobs
             else "25",
-            "CORS_ORIGINS": '["http://127.0.0.1:3100"]',
+            "CORS_ORIGINS": '["http://127.0.0.1:3000"]'
+            if health
+            else '["http://127.0.0.1:3100"]',
         }
         server = subprocess.Popen(
             [
@@ -64,7 +72,7 @@ def run() -> None:
                 else "app.main:create_app",
                 "--factory",
                 "--port",
-                "8100",
+                port,
                 "--host",
                 "127.0.0.1",
                 "--log-level",
@@ -80,18 +88,19 @@ def run() -> None:
                 if server.poll() is not None:
                     raise RuntimeError("Test API exited before startup")
                 try:
-                    with urlopen(
-                        "http://127.0.0.1:8100/api/v1/health", timeout=1
-                    ) as response:
+                    with urlopen(api + "/api/v1/health", timeout=1) as response:
                         if b"connected" in response.read():
                             break
-                except URLError:
+                except (URLError, TimeoutError):
                     pass
                 time.sleep(0.3)
             else:
                 raise RuntimeError("Test API failed to start")
             subprocess.run(
-                [npm, "run", "test:accounts"], cwd=FRONTEND, env=browser_env, check=True
+                [npm, "run", "test" if health else "test:accounts"],
+                cwd=FRONTEND,
+                env=browser_env,
+                check=True,
             )
         finally:
             server.terminate()

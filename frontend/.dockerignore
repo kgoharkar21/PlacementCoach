@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.ts
+!postcss.config.mjs
+!app/**/*.tsx
+!app/**/*.ts
+!app/**/*.css
+!app/icon.svg
+!components/**/*.tsx
+!components/**/*.ts
+!lib/**/*.ts
+!lib/**/*.tsx

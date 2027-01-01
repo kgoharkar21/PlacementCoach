@@ -180,15 +180,17 @@ class Qwen:
         with self.lock:
             if len(self.model.tokenize(prompt.encode(), special=True)) > 4050:
                 return Completion(quotes=[])
-            output = self.model.create_completion(
-                prompt,
-                temperature=0,
-                max_tokens=20,
-                grammar=LlamaGrammar.from_json_schema(
-                    json.dumps(schema), verbose=False
-                ),
-            )
-            self.model.reset()
+            try:
+                output = self.model.create_completion(
+                    prompt,
+                    temperature=0,
+                    max_tokens=20,
+                    grammar=LlamaGrammar.from_json_schema(
+                        json.dumps(schema), verbose=False
+                    ),
+                )
+            finally:
+                self.model.reset()
         if self.on_usage:
             self.on_usage(output["usage"])
         number = json.loads(output["choices"][0]["text"])["line"]
@@ -212,3 +214,17 @@ def configured(cfg: Settings) -> Providers:
         MiniLM() if cfg.rag_embedding_provider == "local" else None,
         Qwen() if cfg.rag_llm_provider == "local" else None,
     )
+
+
+async def warm_up(providers: Providers) -> None:
+    from app.rag.providers import invoke, vectors
+
+    embed, llm = providers.embedding, providers.llm
+    if not isinstance(embed, MiniLM) or not isinstance(llm, Qwen):
+        raise TypeError("Missing local providers")
+    vectors([await invoke(embed.embed_query, "ready")], 1, 384)
+    raw = await invoke(
+        llm.classify_lines, "Assign the only allowed label.", ["ready"], ["ok"]
+    )
+    if json.loads(raw) != {"1": "ok"}:
+        raise RuntimeError("Local generation probe failed")

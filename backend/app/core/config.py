@@ -21,7 +21,7 @@ class Settings(BaseSettings):
         extra="ignore",  # Compose reads its own variables from the same file.
         hide_input_in_errors=True,
     )
-    app_env: Literal["development", "test", "production"] = "development"
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     database_url: SecretStr
     cors_origins: list[AnyHttpUrl]
     secret_key: SecretStr | None = None
@@ -47,8 +47,30 @@ class Settings(BaseSettings):
     rag_threshold: float = Field(default=0.38, ge=0, le=1)
     rag_context_tokens: int = Field(default=3000, ge=128, le=32000)
 
+    @property
+    def deployed(self) -> bool:
+        return self.app_env in {"staging", "production"}
+
     @model_validator(mode="after")
     def validate_rag(self) -> "Settings":
+        if self.deployed and (
+            not self.postgres.username
+            or not self.postgres.password
+            or self.postgres.username == "postgres"
+            or self.resume_storage_dir
+            == Path(__file__).resolve().parents[3] / ".local" / "resumes"
+            or self.resume_storage_dir.parent == self.resume_storage_dir
+            or any(
+                url.scheme != "https" or "*" in str(url) for url in self.cors_origins
+            )
+            or self.rag_embedding_provider != "local"
+            or self.rag_llm_provider != "local"
+            or self.rag_dimensions != 384
+            or self.rag_embedding_model != "all-MiniLM-L6-v2"
+        ):
+            raise ValueError(
+                "Deployment requires a database role, private storage, HTTPS origins and approved local models"
+            )
         if self.rag_overlap * 2 >= self.rag_chunk_chars:
             raise ValueError("Overlap must be below half the chunk size")
         return self

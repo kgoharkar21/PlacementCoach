@@ -40,6 +40,14 @@ test("private tracker, review, grounded assistant and second student", async ({
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const label = (name: string) => page.getByLabel(name, { exact: true });
+  const checkPlaceholder = async (name: string) => {
+    const colors = await label(name).evaluate((field) => {
+      const hint = getComputedStyle(field, "::placeholder");
+      return [hint.color, hint.opacity, getComputedStyle(field).backgroundColor];
+    });
+    // Muted text on a white field has a contrast ratio of 5.86 to 1.
+    expect(colors).toEqual(["rgb(83, 102, 129)", "1", "rgb(255, 255, 255)"]);
+  };
   for (const path of ["/applications", "/career-assistant"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/login\?notice=required/);
@@ -83,7 +91,11 @@ test("private tracker, review, grounded assistant and second student", async ({
       { exact: true },
     ),
   ).toBeVisible();
-  await page.getByText("All applications", { exact: false }).first().click();
+  await page.goto("/dashboard");
+  const progress = page.getByRole("region", { name: "Application progress" });
+  await expect(progress).toContainText("1 active");
+  await expect(progress).toContainText("1 due within 7 days");
+  await progress.getByRole("link", { name: /Open tracker/ }).click();
   await expect(
     page
       .getByRole("region", { name: "All applications" })
@@ -91,6 +103,7 @@ test("private tracker, review, grounded assistant and second student", async ({
       .locator("..")
       .getByText("1"),
   ).toBeVisible();
+  await checkPlaceholder("Search");
   await label("Search").fill("no matches");
   await button("Filter").click();
   await expect(page.getByText(/No matching applications/)).toBeVisible();
@@ -119,6 +132,7 @@ test("private tracker, review, grounded assistant and second student", async ({
   await button("New conversation").click();
   await expect(page).toHaveURL(/thread=/);
   const q = "Which programming languages and skills are on my resume?";
+  await checkPlaceholder("Career question");
   await label("Career question").fill(q);
   const thread = new URL(page.url()).searchParams.get("thread");
   await page.route("**/messages", (r) => r.abort(), { times: 1 });

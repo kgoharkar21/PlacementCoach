@@ -39,12 +39,21 @@ async def documents(
     db: AsyncSession, engine: Indexer, owner: UUID, q: str, scope: set[str]
 ) -> list[Fact]:
     embed = engine.providers.embedding
-    if not embed or not scope.intersection({"resume", "study"}):
+    if not scope.intersection({"resume", "study"}):
         return []
-    await db.commit()
-    prefix = getattr(embed, "prefix_length", None)
-    query = q[: await invoke(prefix, q)] if prefix else q
-    vector = vectors([await invoke(embed.embed_query, query)], 1, engine.dim)[0]
+    # Existence only gates inference. Ranking still rechecks live authorization.
+    vector = None
+    if embed:
+        available = [
+            source.candidates(engine, owner).exists()
+            for kind, source in (("resume", retrieval), ("study", study))
+            if kind in scope
+        ]
+        if any((await db.execute(select(*available))).one()):
+            await db.commit()
+            prefix = getattr(embed, "prefix_length", None)
+            query = q[: await invoke(prefix, q)] if prefix else q
+            vector = vectors([await invoke(embed.embed_query, query)], 1, engine.dim)[0]
     facts = []
     if "resume" in scope:
         candidates = (
@@ -53,9 +62,13 @@ async def documents(
             .prefix_with("MATERIALIZED")
         )
         hits = (
-            (await db.execute(retrieval.rank(engine, candidates, vector, k=4)))
-            .mappings()
-            .all()
+            (
+                (await db.execute(retrieval.rank(engine, candidates, vector, k=4)))
+                .mappings()
+                .all()
+            )
+            if vector
+            else []
         )
         # Corrected records supersede the original PDF. Only use original lines
         # when the text still occurs in the reviewed fields.
@@ -149,7 +162,7 @@ async def documents(
                             source,
                         )
                     )
-    if "study" in scope:
+    if "study" in scope and vector:
         notes = (
             study.candidates(engine, owner)
             .add_columns(DocumentChunk.embedding)
@@ -338,7 +351,7 @@ async def retrieve(
                 "interview",
                 sid,
                 "Interview practice feedback",
-                f"{role} · Practice score {summary['score']}/100. Improvement areas · "
+                f"Interview feedback · {role} · Practice score {summary['score']}/100. Improvement areas · "
                 + ", ".join(summary["improve"] + summary["recurring"]),
             )
     if "plan" in scope:

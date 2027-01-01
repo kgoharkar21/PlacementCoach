@@ -2,6 +2,17 @@
 
 Use this plan with [AGENTS.md](../AGENTS.md), [requirements traceability](requirements-traceability.md) and the [roadmap](implementation-roadmap.md). The [test record](test-results.md) lists executed checks. Future coverage in this plan does not authorize work on another phase.
 
+## Phase 10 release tests
+
+Use the [runbook](deployment.md) and [verification commands](../README.md#phase-10-verification). Separate historic phase evidence from this run. Keep each browser mode sequential on a quiet workstation.
+
+- [Operations tests](../backend/tests/test_operations.py) enumerate the actual API contract for anonymous denial and mutation origin checks. Also verify valid sessions with two owners in the domain suites. Exercise readiness loss, invalid deployment settings, redaction, fixed-window isolation and expiry, streamed and declared size limits, PDF actions, empty-library query calls and state cleanup on inference failure.
+- [Live integration](../backend/tests/release.py) uses generated credentials, a synthetic PDF, real local adapters, TestClient, pgvector and both private export formats. Walk from registration to an approved schedule, completion, quiz failure and success, new lock, saved interview, explicit recommendation approval, assistant citations and dashboard. Close services before the paired backup. Restore into a different disposable database and storage root, check drift, revoke sessions, sign in and recheck permissions and history.
+- [Role rehearsal](../backend/tests/staging.py) starts an independent temporary PostgreSQL instance, migrates, adds test-only privilege drift, reapplies the migration and checks effective runtime privileges. Exercise deployed settings, real inference, readiness, the complete student journey and logout under the restricted role. This is separate from Compose startup and TLS.
+- Replay a submitted question and compare its server request IDs with its committed run events. Expect a single progression through retrieval, generation and completion. Exclude the client submission ID, message and URL parameters. Reject the owner username and the migration-only variable in deployed API configuration.
+- Build Next.js and run [the offline scan](../scripts/check_release.py) on tracked and nonignored worktree files and both release trees. Check local credential values and known token, private key, grading and prompt patterns. Keep matches private. Pattern checks cannot certify absence of secrets or inspect Git history.
+- Verify the dashboard again after a saved application update. Check keyboard focus, skip navigation, semantic forms, alerts, mobile width and persistence in Chrome. Inspect contrast of text and interactive boundaries. Record gaps in manual assistive-technology, device and browser coverage. Verify every score independently and rerun the prior live evaluations separately.
+
 ## Testing architecture
 
 | Layer | Tools and location | What to verify |

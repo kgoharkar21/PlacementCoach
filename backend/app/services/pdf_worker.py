@@ -27,15 +27,42 @@ def read_pages(max_pages: int, max_chars: int) -> dict:
     names: object = root["/Names"] if "/Names" in root else {}  # noqa: SIM401 - resolve indirect PDF objects
     if not isinstance(names, dict):
         return {"error": "invalid_pdf"}
-    if "/AA" in root or any(key in names for key in ("/JavaScript", "/EmbeddedFiles")):
+    if any(key in root for key in ("/AA", "/AcroForm", "/AF")) or any(
+        key in names for key in ("/JavaScript", "/EmbeddedFiles")
+    ):
         return {"error": "active_content"}
     action = root.get("/OpenAction")
     if action and isinstance(action.get_object(), dict):
         return {"error": "active_content"}
     pages = []
     for page in reader.pages:
-        if "/AA" in page:
+        if "/AA" in page or "/AF" in page:
             return {"error": "active_content"}
+        for ref in page.annotations or []:
+            annotation = ref.get_object()
+            if (
+                "/AA" in annotation
+                or "/AF" in annotation
+                or annotation.get("/Subtype")
+                in {
+                    "/FileAttachment",
+                    "/RichMedia",
+                    "/Screen",
+                    "/Movie",
+                    "/Sound",
+                    "/Widget",
+                    "/3D",
+                }
+            ):
+                return {"error": "active_content"}
+            if "/A" in annotation:
+                link = annotation["/A"]
+                if "/Next" in link or link.get("/S") not in {"/GoTo", "/URI"}:
+                    return {"error": "active_content"}
+                if link.get("/S") == "/URI" and not str(
+                    link.get("/URI", "")
+                ).lower().startswith(("http://", "https://", "mailto:", "tel:")):
+                    return {"error": "active_content"}
         text = page.extract_text().replace("\x00", "")
         max_chars -= len(text)
         if max_chars < 0:

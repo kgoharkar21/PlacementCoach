@@ -16,7 +16,7 @@ const thread = chat + "/" + id;
 const allowed: Record<string, RegExp> = {
   PATCH: new RegExp("^" + tracker + "$"),
   GET: new RegExp(
-    "^(?:applications|applications/choices/(?:jobs|versions)|" + tracker + "(?:/events)?|" + chat + "|" + thread + "|agent-runs/" + id + "|" + interview + "/status|" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
+    "^(?:health|applications|applications/choices/(?:jobs|versions)|" + tracker + "(?:/events)?|" + chat + "|" + thread + "|agent-runs/" + id + "|" + interview + "/status|" + tailor + "/(?:status|quiz|attempts(?:/" + id + ")?|download/(?:pdf|docx))|" + plan + "/status|resumes|" + version + "/preview|" + parent + "/versions|" + match + "/status)$",
   ),
   PUT: new RegExp("^(?:" + plan + "/tasks/" + id + "|profile/me|" + version + "/extracted-data|" + job + ")$"),
   DELETE: new RegExp("^(?:" + item + "|" + job + "|" + tracker + "|" + thread + ")$"),
@@ -67,6 +67,8 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
       "x-careerpilot": request.headers.get("x-careerpilot") || "",
     });
     if (json || upload) incoming.set("content-type", type);
+    if (json && Number(request.headers.get("content-length")) > 2 * 1024 * 1024)
+      return Response.json({ message: "Request is too large." }, { status: 413 });
     if (upload) {
       const length = request.headers.get("content-length");
       if (!length)
@@ -75,7 +77,7 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
     }
     const response = await callApi(path + suffix, {
       method: request.method,
-      body: upload ? request.body : json ? await request.text() : undefined,
+      body: upload || json ? request.body : undefined,
       duplex: "half",
       headers: incoming,
     } as RequestInit);
@@ -84,6 +86,8 @@ async function forward(request: Request, context: RouteContext<"/api/v1/[...path
       "content-type",
       "set-cookie",
       "x-first-login",
+      "x-request-id",
+      "retry-after",
       "content-disposition",
       "x-content-type-options",
       "cross-origin-resource-policy",

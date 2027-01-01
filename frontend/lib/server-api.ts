@@ -7,9 +7,11 @@ const cookieName = "__Host-careerpilot";
 
 export async function callApi(path: string, init: RequestInit = {}) {
   const origin = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!origin || !/^https?:\/\/[^/?#@]+\/?$/.test(origin) || new URL(origin).origin !== origin.replace(/\/$/, ""))
+    throw new Error("Invalid API origin");
   const token = (await cookies()).get(cookieName)?.value;
   const headers = new Headers(init.headers);
-  if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) headers.set("cookie", cookieName + "=" + token);
+  if (path !== "health" && token && /^[A-Za-z0-9_-]{43}$/.test(token)) headers.set("cookie", cookieName + "=" + token);
   return fetch(new URL("/api/v1/" + path, origin), {
     ...init,
     headers,

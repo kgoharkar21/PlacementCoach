@@ -2,7 +2,9 @@
 
 [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§15–17 and 20 · [Requirements](requirements-traceability.md) · [Architecture](architecture.md) · [Decision log](decisions.md)
 
-**Current milestone — Phase 9 applications and career chat.** The user combined pack P9 and P10. F24–F27 cover application CRUD, activity, agent review and acceptance, cited private chat and inspectable history. See [the contract](architecture.md#applications-and-career-assistant), [decisions](decisions.md), [changed files](requirements-traceability.md#phase-9-files) and [observed checks](test-results.md#phase-9-results). The redesign, deployment and production hardening remain deferred.
+**Current milestone — Phase 10 integration and release preparation.** The [local review](test-results.md#phase-10-results) covers F01–F27, S01–S07 and AC-01–AC-18. See [D41–D44](decisions.md) and the [deployment runbook](deployment.md). The local student journey and paired native recovery passed. Image execution, private HTTPS staging acceptance and operational sign-off remain open. No public launch or redesign.
+
+**Phase 9 applications and career chat.** The user combined pack P9 and P10. F24–F27 cover application CRUD, activity, agent review and acceptance, cited private chat and inspectable history. See [the contract](architecture.md#applications-and-career-assistant), [decisions](decisions.md), [changed files](requirements-traceability.md#phase-9-files) and [observed checks](test-results.md#phase-9-results). Deployment and production hardening were deferred at that milestone.
 
 **Phase 8 Interview Coach.** F22–F23 and AC-15 cover text practice, stored answers, feedback, comparable history and opt-in Learning exercises. The 29 December review includes competing runs, indexed source changes and ten-question replay. See [the contract](architecture.md#interview-coach), [D35–D37](decisions.md), [changed files](requirements-traceability.md#phase-8-files) and [local checks](test-results.md#phase-8-results).
 

@@ -1,11 +1,11 @@
+import os
 from asyncio import Semaphore
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from starlette.middleware.base import RequestResponseEndpoint
 
 from app.agents.career import CareerWorkflow
 from app.agents.interviews import InterviewWorkflow
@@ -27,9 +27,10 @@ from app.api.routes import (
 from app.api.routes.health import router
 from app.core.config import Settings, load_settings
 from app.core.errors import configure_errors
+from app.core.operations import Admission, RequestEvents
 from app.database.connection import create_db_engine
 from app.rag.ingest import Indexer
-from app.rag.local import configured
+from app.rag.local import configured, warm_up
 from app.rag.providers import Providers
 from app.services.exports import Store
 from app.storage.resumes import LocalFiles
@@ -39,6 +40,10 @@ def create_app(
     settings: Settings | None = None, *, providers: Providers | None = None
 ) -> FastAPI:
     config = settings or load_settings()
+    if config.deployed and (
+        config.postgres.username == "pilot_owner" or "RUNTIME_PASSWORD" in os.environ
+    ):
+        raise RuntimeError("Migration credentials are forbidden in the API process")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -65,39 +70,27 @@ def create_app(
         app.state.interviews = InterviewWorkflow(app.state.indexer)
         app.state.jobs = JobWorkflow(app.state.indexer)
         try:
+            if config.deployed:
+                try:
+                    await warm_up(app.state.indexer.providers)
+                except Exception:  # noqa: BLE001 - suppress local model paths on startup
+                    raise RuntimeError("Local model startup check failed") from None
             yield
         finally:
             app.state.engine.dispose()
             await async_engine.dispose()
 
-    app = FastAPI(title="CareerPilot AI", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="CareerPilot AI",
+        version="0.1.0",
+        lifespan=lifespan,
+        openapi_url=None if config.deployed else "/openapi.json",
+    )
+    app.state.admission = Admission()
     app.state.ttl = config.session_lifetime_seconds
     app.state.settings = config
     app.state.files = LocalFiles(config.resume_storage_dir)
     app.state.origins = [str(origin).rstrip("/") for origin in config.cors_origins]
-
-    @app.middleware("http")
-    async def private_cache(
-        request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
-        response = await call_next(request)
-        if request.url.path.startswith(
-            (
-                "/api/v1/auth/",
-                "/api/v1/applications",
-                "/api/v1/career-chat",
-                "/api/v1/agent-runs",
-                "/api/v1/profile/",
-                "/api/v1/resumes",
-                "/api/v1/rag/",
-                "/api/v1/interviews",
-                "/api/v1/jobs",
-                "/api/v1/learning",
-                "/api/v1/resume-tailors",
-            )
-        ):
-            response.headers["Cache-Control"] = "private, no-store"
-        return response
 
     app.add_middleware(
         CORSMiddleware,
@@ -105,7 +98,9 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_credentials=True,
         allow_headers=["X-CareerPilot"],
+        expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(RequestEvents, upload_bytes=config.resume_max_bytes)
     configure_errors(app)
     app.include_router(router, prefix="/api/v1")
     app.include_router(applications.router, prefix="/api/v1")

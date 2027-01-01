@@ -111,6 +111,14 @@ async def current_user(request: Request, response: Response, session: Session) -
     issued = cast(SessionStore, tokens.database).created_at
     if not user or not user.is_active or not issued:
         raise PublicError(401, "session_required", "Please sign in again.")
+    if request.method == "POST":
+        path = request.url.path
+        if path.startswith("/api/v1/rag/") or path == "/api/v1/learning/materials":
+            request.app.state.admission.check("retrieval", str(user.id), 60)
+        if path in {"/api/v1/resumes", "/api/v1/jobs/pdf"} or (
+            path.startswith("/api/v1/resumes/") and path.endswith("/versions")
+        ):
+            request.app.state.admission.check("upload", str(user.id), 30)
     response.headers["X-Session-Expires"] = str(
         int((issued.timestamp() + request.app.state.ttl) * 1000)
     )

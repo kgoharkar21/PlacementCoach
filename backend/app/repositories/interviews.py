@@ -6,6 +6,7 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 from app.core.errors import PublicError
+from app.core.operations import run_event
 from app.models import Document, JobMatch, ResumeVersion, StudentProfile
 from app.models import InterviewAnswer as Answer
 from app.models import InterviewSession as Interview
@@ -365,6 +366,8 @@ async def step(
     if not await db.scalar(stmt.values(stage=stage, **values).returning(Interview.id)):
         raise conflict()
     await db.commit()
+    code = values.get("error_code")
+    run_event("interview", run.run_id, stage, code if isinstance(code, str) else None)
 
 
 async def answers(db: AsyncSession, owner: UUID, sid: UUID) -> list[Answer]:

@@ -29,7 +29,10 @@ class ProviderRegistration(schemas.BaseUserCreate):
 
 
 @router.post("/register", status_code=201)
-async def register(data: Registration, session: Session) -> dict[str, str]:
+async def register(
+    data: Registration, request: Request, session: Session
+) -> dict[str, str]:
+    request.app.state.admission.check("register", data.email.lower(), 5)
     payload = ProviderRegistration(**data.model_dump(exclude={"confirm_password"}))
     try:
         await manager(session).create(payload, safe=True)
@@ -45,6 +48,7 @@ async def register(data: Registration, session: Session) -> dict[str, str]:
 
 @router.post("/login", status_code=204)
 async def login(data: Credentials, request: Request, session: Session) -> Response:
+    request.app.state.admission.check("login", data.email.lower(), 10)
     credentials = OAuth2PasswordRequestForm(username=data.email, password=data.password)
     user = await manager(session).authenticate(credentials)
     if not user or not user.is_active:

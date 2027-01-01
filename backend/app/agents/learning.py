@@ -7,6 +7,7 @@ from typing import TypedDict, cast
 from uuid import UUID
 
 from app.core.errors import PublicError
+from app.core.operations import run_event
 from app.rag import study
 from app.rag.ingest import Indexer
 from app.rag.providers import StructuredProvider
@@ -48,6 +49,7 @@ class LearningWorkflow:
     ) -> None:
         async with self.engine.sessions() as db:
             await repo.transition(db, state["owner"], state["run"].id, stage, code)
+            run_event("learning", state["run"].id, stage, code)
 
     async def analyze(self, state: State) -> State:
         run = state["run"]
@@ -84,6 +86,7 @@ class LearningWorkflow:
             raise ValueError("Incomplete draft")
         async with self.engine.sessions() as db:
             await repo.publish(db, state["owner"], run, draft)
+            run_event("learning", run.id, "ready")
         return {}
 
     async def execute(self, owner: UUID, run: PlanSummary, topics: list[Topic]) -> None:

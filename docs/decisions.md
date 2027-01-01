@@ -1,5 +1,16 @@
 # Decisions and unresolved questions
 
+## Phase 10 decisions · 31 December 2026
+
+The user's Phase 10 integration, hardening and deployment preparation request maps to PDF §16 phase 10 and pack P11. Carry the following deployment defaults into §§13–17 on revision. The original PDF, D18 trash policy, D26 evidence labels, D32–D34 quiz and D35–D40 interview, tracker and assistant rules remain in force.
+
+| ID | Decision | Boundary |
+| --- | --- | --- |
+| D41 | Request §§2–5 and 10 retain Next.js, FastAPI, PostgreSQL 17 with pgvector, LangGraph, CPU MiniLM at 384 dimensions and Qwen2.5 1.5B Instruct Q4_K_M. Use one API process, a private persistent volume and a separate migration identity. | Staging template only. No public deployment, paid provider or new business module. Reassess process-local limits and task recovery before scaling. |
+| D42 | Request §§3–6 authorizes startup checks, private readiness, structured request events, upload and request limits, and fixed-window admission. See [bounds](architecture.md#phase-10-operations). | Operational defaults can be revised after workload measurements. No change to valid quiz attempts or grants. Rate limits by email need complementary edge controls. |
+| D43 | Request §§5, 8 and 11 requires a recovery rehearsal. Pair a consistent database archive with the stopped private file store, restore separately and invalidate restored sessions. | Production retention, permanent erasure, recovery objectives, hosting and the visual redesign remain open. Deployment requires separate approval. |
+| D44 | 1 January 2027, Phase 10 request §§3–6 and 8. Use the dedicated staging database to reset unintended public and runtime grants, refuse migration credentials at API startup and correlate committed workflow stages with the initiating HTTP request. | The dedicated database and single-process admission are reversible operational choices. Do not apply the grant reset to a shared database. No new business behavior or change to the quiz. Carry these deployment defaults into PDF §§13–17 at revision. |
+
 ## Phase 9 decisions · 30 December 2026
 
 | ID | Source and decision | Reversible defaults and limits |
@@ -164,4 +175,5 @@ PDF §§8.5, 16.2 and 18 exclude automatic submissions, recruiter messaging, job
 | 2026-12-26 | The user requested P6. D29–D31 cover learning. At that milestone P7 awaited approval. |
 | 2026-12-26 | The user requested P7. D32–D34 cover the tailored resume and quiz. At that milestone P8 awaited authorization. |
 | 2026-12-28 | The user requested Phase 8 text interviews. D35–D37 cover source selection, rubric and optional exercises. Phase 9 was deferred at that milestone. |
-| 2026-12-30 | The user requested both the tracker and Career Assistant for Phase 9. D38–D40 record the scope and defaults. Production hardening and redesign remain deferred. |
+| 2026-12-30 | The user requested both the tracker and Career Assistant for Phase 9. D38–D40 record the scope and defaults. Production hardening and redesign were deferred at this milestone. |
+| 2026-12-31 | Phase 10 authorizes local release verification and staging preparation under D41–D43. No public deployment or redesign. |

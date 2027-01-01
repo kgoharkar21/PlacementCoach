@@ -52,7 +52,9 @@ def intents(question: str) -> set[str]:
         "study": r"notes?|study|explain|practi[cs]e|prepare|learn",
     }
     found = {k for k, v in rules.items() if re.search(v, question, re.IGNORECASE)}
-    if "interview" in found:
+    # A feedback lookup concerns saved practice. An application in the
+    # Interview stage is not evidence of a practice result.
+    if "interview" in found and not re.search(r"\bfeedback\b", question, re.IGNORECASE):
         found.update(["application", "match"])
     if "profile" in question.lower() and not re.search(
         r"\b(resume|cv)\b|graduat|education", question, re.IGNORECASE

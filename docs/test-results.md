@@ -1,5 +1,61 @@
 # CareerPilot AI test results
 
+## Phase 10 results
+
+**1 January 2027 · Local integration passed. Production approval is pending.** See the [commands and outputs](phase-10-verification.md), [exact file inventory](phase-10-verification.md#file-inventory), [requirements](requirements-traceability.md), [decisions](decisions.md) and [deployment instructions](deployment.md). This run uses Windows x64, Python 3.12, Node 24, Next.js 16.5.3, Chrome, PostgreSQL 17.12 with vector 1.0.0, CPU MiniLM and Qwen2.5 1.5B Instruct Q4_K_M. Synthetic records only. Earlier phase results below are separate.
+
+### Integration and acceptance
+
+The [live API journey](../backend/tests/release.py) used real FastAPI routes through TestClient, persistent PostgreSQL records, real model adapters and a temporary private directory. [The staging harness](../backend/tests/staging.py) repeated that journey on an independently initialized cluster under restricted grants. Chrome used real loopback HTTP services. Deterministic tests inject controlled model outcomes for edge cases. No model fixture serves a browser journey.
+
+| Module | Local evidence and scope |
+| --- | --- |
+| 1. Authentication and Student Profile | F02–F04, AC-01. Register, sign in, edit, reload and log out. Tampered, expired, revoked and foreign sessions denied. Broader profile fields and settings remain outside this review. |
+| 2. Resume Library and PDF Parsing | F05–F07, AC-02. Upload, parse, confirm, replace, trash and restore. Reject wrong type, size, signature and active content. D18 retains private trash. |
+| 3. RAG Infrastructure | F08–F09, AC-17. Verified real indexing, owner filtering before vector ranking, page references, withdrawn sources, empty results and invalid citations. See holdout miss below. |
+| 4. JD Analyzer and Job Matching | F10–F12, AC-03–04. Paste, analyze and save a match. Inspect explanations and correct an incomplete input. Reported counts only. |
+| 5. Skill Gap Analysis | F11–F13, AC-04. Covered all four evidence labels and an explicit student clarification. An empty search remains unverified. |
+| 6. Learning Roadmap | F13–F14, AC-05. Review, approve and complete a task. Saved progress survived recovery. |
+| 7. AI Resume Tailor | F15–F18, AC-06–08. Confirmed sources, support checks, blocked unsupported claims, locked preview, source revision checks and fresh versions. |
+| 8. Five-question quiz and download | F19–F21, AC-09–14. All six independent scores, repeated and concurrent submissions, direct downloads and version isolation passed. |
+| 9. Interview Coach | F22–F23, AC-15. Saved five answers with real evaluation, feedback and approved practice. Deterministic cases cover ten answers, stale jobs, replay and retry. |
+| 10. Application Tracker | F24, AC-16. Linked job and tailored version, stage, round, milestone, dashboard, deadline filters, owner checks and deletion. |
+| 11. Application Agent | F25, AC-16 and AC-18. Review left the record unchanged until explicit acceptance. Tests cover revision checks, stale advice and owner isolation. No external action. |
+| 12. Career Assistant | F26–F27, AC-17 and AC-18. Resume and interview citations, saved conversations, source withdrawal, missing evidence, second user, interruption and replay. No write or communication tools. |
+
+### Security and reliability
+
+- The starting tree already included the request limiter, PDF checks, safe error boundary, readiness, release scan and deployment templates. Preserved these and verified them. The API inventory exercised 85 protected operations without a session and 45 writes with a foreign origin. Separate domain tests cover actual two-owner relationships. This is regression coverage, not an independent penetration assessment.
+- The deployment template allowed API configuration with the migration identity. It also left inherited PUBLIC table permissions and pre-existing direct schema creation privileges outside its reset. The API now rejects the named owner and migration-only variable. An isolated rehearsal deliberately introduced two excess grants, reran migration and checked effective privileges. The runtime role could not create schemas, create objects in the public schema, create temporary tables, update the superuser flag or modify existing quiz, attempt or grant rows. The review found no evidence of a prior disclosure.
+- The five-question projection contains no correct choices or keys. The backend saved attempts, denied 0–3 and granted 4–5 only on the matching version and owner. The two private formats require a matching pass and grant. Malformed private grading, fake flags, replay, missing files, rollback, edited and regenerated versions were exercised. A later failure does not revoke an existing historical pass.
+- Scoped retrieval, prompt delimiters, structured output validation and deterministic writes were reviewed alongside injection tests. Explicit interview feedback no longer defaults to tracker evidence. No public providers, uploads to third parties or automatic applications were introduced. The PDF worker uses a restricted environment, page, character, decompression and time limits. It has no hard process memory cap, antivirus service or OS-level isolation.
+- Request IDs now correlate with six workflow event families after commit. A replay kept one run and one event sequence while the request IDs differed. The redaction tests exclude supplied marker data, input IDs, paths and query text from structured events. The scan checked local credential values, key and token patterns, grading fields and prompt markers. The standalone build scan covered 239 repository and 710 generated static/server files. No matches. This excludes Git history, arbitrary encoded secrets, OS telemetry and external log collectors.
+- Reviewed owner predicates, composite constraints, request sizes, pagination, SQL counts, model budgets, timeouts and duplicate execution. Retained the current indexes and exact search. The version-history list can still grow without a page limit. The one-process queue, per-process throttling, delayed cancellation of native calls, crash recovery and file reconciliation need workload and operational review before scaling.
+
+### Verification and recovery
+
+Ruff lint and format passed across 114 files, mypy across 61 configured sources and pip check passed. **210/210 pytest tests and 18/18 distinct Chrome tests passed.** ESLint, standalone TypeScript and production builds passed. Browser totals include health (3), accounts and library (8), matcher through downloads (5), interviews (1) and tracker plus chat (1). The tracker/chat test passed again after improving placeholder contrast. Reviewed 375 px roadmap, tracker and chat screenshots. The browser checked keyboard focus, skip navigation, form names, alert states, responsive width and saved dashboard counts. The shared muted color on white computes to 5.86 to 1. No comprehensive accessibility certification, screen reader, real mobile device or cross-browser run.
+
+Alembic saw head `0009_career` and no drift. Disposable databases upgraded from empty to head, checked drift, downgraded to `0001_foundation`, then re-upgraded to head and checked again. No schema changes were needed. The native rehearsal stopped API writes, archived a 104794-byte custom dump, copied private storage, restored into another fresh database and directory, checked drift, removed restored sessions and signed in again. Original preview, authorized PDF/DOCX, denied regenerated exports, plan progress, interview feedback, conversation citations, approved action and dashboard survived. The full exercise took 279.6 s including inference. This does not measure a recovery objective.
+
+Both Compose definitions passed quiet validation. The standalone Next.js server reached a real API over loopback and correctly excluded operator readiness from the web proxy. The staging role rehearsal passed startup inference, all four readiness checks, session handling and the student journey. Docker Engine and WSL were unavailable. Container builds, Linux wheel installation, volume ownership, container backup and rollback, reverse proxy, HTTPS, remote CI and actual alert delivery remain unverified. The new CI image job is a build check only.
+
+### Model and performance evidence
+
+All timings are local observations with synthetic inputs. Other checks overlapped some samples. TestClient waits for background completion. These are neither service-level targets nor throughput measurements.
+
+- Empty resume library, five warm calls per revision to the same retrieval function using real MiniLM and PostgreSQL. Baseline `67ca0c2` used five embeddings and ten SQL statements, median 15.79 ms (14.47–20.07). The working tree used zero embeddings and ten SQL statements, median 6.77 ms (6.05–7.59). Both returned empty evidence. This only measures the empty scope. Populated scopes pay an additional eligibility query.
+- RAG at k=2, cutoff 0.38. Development had 6/6 grounded, 3/3 abstentions, precision 0.50, recall and MRR 1.00. Holdout had 2/3 grounded, 2/2 abstentions, precision 0.33, recall and MRR 0.67. The listed database technology was missed. Search used three statements per request, with means of 52.24 and 67.71 ms. Mean query times were 3278.39 and 2210.42 ms. Six and three Qwen calls used 701 and 356 tokens respectively.
+- Matching on one labeled job produced 24/24 extracted fields, 7/7 classifications, 7/7 recommendation templates and 5/5 valid citations. Six evidence targets ranked first. Total 12742.08 ms, 20 statements and 242 tokens, including 12320.54 ms extraction.
+- Learning produced four tasks over two weeks, 70 minutes and two owned citations. Generation took 4150.25 ms, 22 statements and 164 tokens. Completion took 41.58 ms and eight statements.
+- Tailoring verified four fields. Generation took 5103.05 ms, 21 statements and 181 tokens. Preview, quiz, attempt, PDF and DOCX took 50.79, 29.12, 55.60, 43.53 and 26.15 ms with 4, 4, 9, 4 and 4 statements respectively.
+- Interview planning took 9764.6 ms and five-answer evaluation took 103477 ms. Admission took 52.2 and 31.8 ms respectively. The mixed session used six calls and 2460 tokens. History and feedback took 39.4 and 85.6 ms. The contrast test scored the relevant SQL answer 10/10 and the unrelated answer 0/10, both with low confidence. One pair cannot establish grading accuracy.
+- Five authenticated reads per endpoint on a ten-record tracker and a two-message chat with a citation used four and six statements per read. Medians were 38.6 and 36.2 ms respectively. The fixture uses deterministic model adapters and real PostgreSQL.
+
+### Release decision
+
+Keep Phase 10 open for private HTTPS staging and operational approval. Follow the [deployment and recovery runbook](deployment.md). Before handling private student data, validate storage isolation outside synchronized folders, restore on target infrastructure, dependency provenance, edge throttling, log retention and monitoring. Resolve retention and erasure policy, review row-level security and recovery objectives, and broaden model quality evaluation. No production deployment, external communication, commit, push, redesign or subsequent phase was performed.
+
 ## Phase 9 results
 
 **30 December 2026 · Windows x64, Python 3.12, PostgreSQL 17 with pgvector, Next.js 16.5.3 and Chrome.** Local synthetic data only. See the [39 changed paths](requirements-traceability.md#phase-9-files), [API and privacy contract](architecture.md#applications-and-career-assistant), [test method](testing-strategy.md#phase-9-tracker-and-chat-tests) and [setup](../README.md#applications-and-career-assistant). Earlier sections are historical.

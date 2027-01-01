@@ -1,10 +1,26 @@
 # CareerPilot AI architecture
 
-**Phases 1–9 implemented locally.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+**Local product and staging architecture.** Based on [PDF v1.0](CareerPilot_AI_Source_of_Truth_Specification.pdf) §§1–14 and 17 and the numbered task pack. See [decisions](decisions.md) for status and conflicts, [traceability](requirements-traceability.md) for verification and [roadmap](implementation-roadmap.md) for sequencing.
+
+## Phase 10 operations
+
+The server issues a fresh ID for every HTTP request, independent of a client idempotency key. A request-local context carries it into the background task. Job, learning, tailoring, interview, application review and career chat events record the committed stage, server run UUID, request ID, UTC time and a controlled error code when applicable. The context resets when the request finishes. A replay gets another request ID and can return an existing run. An expired workflow or crash can leave a partial event sequence. Query its authenticated status before retrying.
+
+The [deployment entry point](../backend/app/database/deploy.py) is for a dedicated cluster. The API refuses the staging owner username or a migration-only runtime password variable in deployed mode. Only the migration service gets both credentials. The runtime role can read and insert quizzes, attempts and grants. It cannot alter or delete existing rows in those tables. Student isolation still relies on session-scoped application checks and same-owner foreign keys. See [D44](decisions.md) and [deployment](deployment.md).
+
+[Private staging](deployment.md) uses the same application in a separate Compose project. The only host binding is the Next.js loopback port. Browsers use the same-origin proxy for health when no public origin was compiled. Other guarded reads and writes preserve their existing allowlists. API documentation is disabled for staging and production. Request IDs originate at FastAPI and pass through the web handler. The API logs templated routes and timings including background execution. Status records remain the source of truth for each workflow. Never infer completion from HTTP 202.
+
+`GET /api/v1/ready` checks the expected Alembic revision, vector extension, temporary private-file round trip and required model files. It returns 503 on a failed check. Staging and production also require HTTPS origins, explicit private storage, credentials, local providers and successful startup inference. Startup inference checks model usability once. Readiness does not rerun generation. Outside deployment, disabled adapters are labeled disabled. An absent local storage root fails readiness until provisioned. Keep the health route for liveness.
+
+ASGI admission limits non-upload bodies to 2 MiB and upload requests to the configured file limit plus 8192 bytes. Enforce the limit on declared and received bytes. FastAPI validates file bytes separately. The PDF worker inherits only temporary and Windows system paths. It rejects interactive forms, attachments, additional actions, unsafe annotation types and non-allowlisted URI schemes. The private original is still untrusted. The worker is time-limited and has no hard process memory ceiling.
+
+The admission map stores only digests, counters and expirations. Each fixed window starts on first use, expires after 60 seconds and counts successes as well as failures. Registration allows 5 per normalized email, login 10 per normalized email, PDF uploads 30 per account and RAG POSTs plus study ingestion 60 per account. There are at most 10,000 active keys per process. Restart clears the windows. Keep the independent per-version quiz and per-workflow admission rules. Use trusted edge throttling for unauthenticated source traffic. The deployment has one API process. Distribution would require shared admission and worker coordination.
+
+Career chat checks for eligible documents before embedding. Each ranking query independently reapplies live scope. Reviewed relational facts can still support a reply. The adapter resets Qwen state after a failed completion. SQLAlchemy protects query parameters and the Compose deployment disables Uvicorn access logs. Session checks, private downloads and the five-question rule are unchanged.
 
 ## Running foundation
 
-The Phase 1 public health page remains at `/`. The Next.js App Router serves the development status page. A client component calls the configured FastAPI origin directly on mount and manual refresh. The client aborts after eight seconds, checks the response shape and distinguishes a database outage from an unreachable API. It displays the time of the last completed check.
+The Phase 1 public health page remains at `/`. The Next.js App Router serves the development status page. In development a client component calls the configured FastAPI origin directly on mount and manual refresh. The client aborts after eight seconds, checks the response shape and distinguishes a database outage from an unreachable API. It displays the time of the last completed check.
 
 ```text
 Next.js on 127.0.0.1:3000
@@ -14,7 +30,7 @@ Next.js on 127.0.0.1:3000
   → PostgreSQL 17 on 127.0.0.1:5432, SELECT 1
 ```
 
-The public health route returns HTTP 200 with `backend=running` and `database=connected` or `database=unavailable`. Responses disable caching. The FastAPI factory loads validated settings, limits CORS to configured origins, registers safe JSON errors and exposes `/docs`, `/redoc` and `/openapi.json`. The application lifespan creates and disposes the engine. Connections are checked on checkout and released after the query. Pool wait, connect and statement timeouts are bounded.
+The public health route returns HTTP 200 with `backend=running` and `database=connected` or `database=unavailable`. Responses disable caching. The FastAPI factory loads validated settings, limits CORS to configured origins, registers safe JSON errors and exposes `/docs`, `/redoc` and `/openapi.json`. In deployed environments the documentation routes are disabled. The application lifespan creates and disposes the engine. Connections are checked on checkout and released after the query. Pool wait, connect and statement timeouts are bounded.
 
 Alembic shares the configured PostgreSQL database and declarative registry. The original `0001_foundation` revision created only the `alembic_version` tracking table. See [local setup](../README.md) for current startup commands.
 

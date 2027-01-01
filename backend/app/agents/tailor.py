@@ -8,6 +8,7 @@ from typing import TypedDict, cast
 from uuid import UUID
 
 from app.core.errors import PublicError
+from app.core.operations import run_event
 from app.rag.ingest import Indexer
 from app.rag.providers import StructuredProvider
 from app.repositories import tailor as repo
@@ -52,6 +53,7 @@ class TailorWorkflow:
     async def stage(self, state: State, name: str, code: str | None = None) -> None:
         async with self.engine.sessions() as db:
             await repo.stage(db, state["owner"], state["run"], name, code)
+            run_event("tailor", state["run"].id, name, code)
 
     async def load(self, state: State) -> State:
         await self.stage(state, "analyzing")
@@ -130,6 +132,7 @@ class TailorWorkflow:
                         manifest,
                         output["indexed_at"],
                     )
+                    run_event("tailor", run.id, "ready")
             return
         except TimeoutError:
             code = "timeout"

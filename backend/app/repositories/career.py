@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from app.core.errors import PublicError
+from app.core.operations import run_event
 from app.models import AgentRun, Conversation, Message
 from app.rag.ingest import Indexer
 from app.repositories import career_sources as sources
@@ -244,4 +245,5 @@ async def step(
             )
         )
     await db.commit()
+    run_event("career", run.id, stage, error)
     return True
